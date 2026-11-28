@@ -268,7 +268,7 @@ D.add(cyl(.23,1.5,dark,0,6));
 G.add(D);S.add(G);
 var tgt=0,cur=0,mx=0,my=0;
 addEventListener('pointermove',function(e){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
-function size(){var w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();G.scale.setScalar(w<700?.48:w<1000?.55:.68);G.position.set(w<700?0:w<1000?1.6:2.7,0,0)}
+function size(){var w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();G.scale.setScalar(w<700?.42:w<1000?.5:.62);G.position.set(w<700?0:w<1000?1.5:2.4,0,0)}
 size();addEventListener('resize',size);
 var still=matchMedia('(prefers-reduced-motion:reduce)').matches,t=0;
 (function loop(){requestAnimationFrame(loop);if(scrollY>innerHeight*1.4)return;
@@ -277,7 +277,7 @@ var still=matchMedia('(prefers-reduced-motion:reduce)').matches,t=0;
  G.rotation.y=t+cur*2.4+mx*.5;
  G.rotation.x=.35+cur*.9+my*.3;
  G.rotation.z=-.3+cur*.6;
- G.position.y=(innerWidth<700?1.9:0)+cur*1.2+Math.sin(t*2)*.08;
+ G.position.y=(innerWidth<700?1.1:0)+cur*1.2+Math.sin(t*2)*.08;
  R.render(S,cam)})();
 })();
 </script>
