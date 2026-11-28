@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Member Area · Peak Fitness Studio Denver</title>
+<meta name="description" content="Log in to Peak Fitness Studio to book classes, manage your bookings and update your membership in Denver, CO.">
+<meta property="og:title" content="Member Area · Peak Fitness Studio">
+<meta property="og:description" content="Book classes and manage your membership at Peak Fitness Studio in Denver.">
+<meta property="og:type" content="website">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="root"><p class="load" style="padding:40px">Loading…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+<script>
+var root = $('#root'), me, classes = [], spots = {}, mine = [], range = 0, shellApi;
+
+function boot() {
+  db.auth.getSession().then(function (r) {
+    var s = r.data.session;
+    if (!s) { authUI(root, { mode: location.hash === '#signup' ? 'signup' : 'login', allowSignup: true, onDone: boot }); return; }
+    loadMe(s.user, 0);
+  });
+}
+function loadMe(user, tries) {
+  db.from('pf_members').select('*').eq('id', user.id).maybeSingle().then(function (r) {
+    if (!r.data) {
+      if (tries < 3) return setTimeout(function () { loadMe(user, tries + 1); }, 600);
+      root.innerHTML = '<div class="auth"><div class="ac"><h1>Hmm.</h1><p class="sub">We couldn\'t load your profile.</p><button class="btn p" id="rt">Log out and retry</button></div></div>';
+      $('#rt').onclick = function () { db.auth.signOut().then(boot); }; return;
+    }
+    me = r.data;
+    shellApi = shell(root, {
+      items: [{ id: 'schedule', label: 'Schedule', icon: 'cal' }, { id: 'bookings', label: 'My bookings', icon: 'tix' }, { id: 'profile', label: 'Profile', icon: 'user' }],
+      user: me,
+      links: (me.is_admin ? '<a class="tl" href="admin.html">Admin</a>' : '') + '<a class="tl hide" href="index.html">Back to site</a>',
+      onNav: render, onOut: boot
+    });
+    shellApi.go('schedule');
+  });
+}
+function loadData() {
+  var t = nowDenver().date;
+  return Promise.all([
+    db.from('pf_classes').select('*').order('time'),
+    db.rpc('pf_class_spots', { p_from: t, p_to: addDays(t, 14) }),
+    db.from('pf_bookings').select('id,class_id,class_date,pf_classes(name,coach,time,day)').eq('user_id', me.id).order('class_date', { ascending: false })
+  ]).then(function (r) {
+    classes = r[0].data || []; spots = {};
+    (r[1].data || []).forEach(function (s) { spots[s.class_id + '|' + s.class_date] = s.booked; });
+    mine = r[2].data || [];
+  });
+}
+var cur = 'schedule';
+function render(id) {
+  cur = id; var v = shellApi.view;
+  if (id === 'profile') return renderProfile(v);
+  v.innerHTML = '<p class="load">Loading…</p>';
+  loadData().then(function () { if (cur !== id) return; id === 'schedule' ? renderSchedule(v) : renderBookings(v); });
+}
+function myKey() { var m = {}; mine.forEach(function (b) { m[b.class_id + '|' + b.class_date] = b.id; }); return m; }
+
+function renderSchedule(v) {
+  var n = nowDenver(), from = addDays(n.date, range * 7), mk = myKey(), html = '', last = '', count = 0;
+  html += '<h2 class="hello">Hey ' + esc((me.full_name || 'there').split(' ')[0]) + ', <em>let\'s train.</em></h2><p class="subt">Every class has 12 spots. Book up to two weeks ahead.</p>';
+  html += '<div class="seg"><button data-r="0" class="' + (range === 0 ? 'on' : '') + '">This week</button><button data-r="1" class="' + (range === 1 ? 'on' : '') + '">Next week</button></div>';
+  for (var i = 0; i < 7; i++) {
+    var d = addDays(from, i), dow = dowOf(d);
+    classes.filter(function (c) { return c.day === dow; }).forEach(function (c) {
+      if (d === n.date && tMins(c.time) <= n.mins) return;
+      count++;
+      if (d !== last) { html += '<div class="dh">' + (d === n.date ? 'Today · ' : '') + fmtDate(d) + '</div>'; last = d; }
+      var booked = spots[c.id + '|' + d] || 0, left = c.capacity - booked, bid = mk[c.id + '|' + d];
+      html += '<div class="cl"><span class="tm">' + fmtTime(c.time) + '</span><div class="mid"><h3>' + esc(c.name) + '</h3><small>with ' + esc(c.coach) + '</small></div>' +
+        '<span class="pill ' + (left <= 0 ? 'full' : left <= 3 ? '' : 'ok') + '">' + (left <= 0 ? 'Full' : left + ' spot' + (left === 1 ? '' : 's') + ' left') + '</span>' +
+        '<div class="acts">' + (bid ? '<span class="pill ok">Booked ✓</span><button class="btn sm d" data-cancel="' + bid + '">Cancel</button>' :
+          left <= 0 ? '<button class="btn sm" disabled>Full</button>' : '<button class="btn sm p" data-book="' + c.id + '" data-date="' + d + '">Book</button>') + '</div></div>';
+    });
+  }
+  if (!count) html += '<div class="empty">No more classes in this range.</div>';
+  v.innerHTML = html;
+  v.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () { range = +b.dataset.r; renderSchedule(v); }; });
+  v.querySelectorAll('[data-book]').forEach(function (b) { b.onclick = function () {
+    b.disabled = true; b.textContent = 'Booking…';
+    db.rpc('pf_book_class', { p_class: b.dataset.book, p_date: b.dataset.date }).then(function (r) {
+      if (r.error || r.data !== 'ok') toast(r.error ? 'Could not book. Try again.' : r.data, true); else toast('You\'re booked in!');
+      loadData().then(function () { renderSchedule(v); });
+    });
+  }; });
+  bindCancel(v, function () { renderSchedule(v); });
+}
+function bindCancel(v, again) {
+  v.querySelectorAll('[data-cancel]').forEach(function (b) { b.onclick = function () {
+    confirmBox('Your spot will go back to the group.', 'Cancel booking').then(function (ok) {
+      if (!ok) return;
+      db.from('pf_bookings').delete().eq('id', b.dataset.cancel).then(function (r) {
+        toast(r.error ? 'Could not cancel. Try again.' : 'Booking cancelled.', !!r.error);
+        loadData().then(again);
+      });
+    });
+  }; });
+}
+function renderBookings(v) {
+  var n = nowDenver(), up = [], past = [];
+  mine.forEach(function (b) {
+    var c = b.pf_classes; if (!c) return;
+    (b.class_date > n.date || (b.class_date === n.date && tMins(c.time) > n.mins) ? up : past).push(b);
+  });
+  up.reverse();
+  function row(b, canCancel) { var c = b.pf_classes;
+    return '<div class="cl"><span class="tm">' + fmtTime(c.time) + '</span><div class="mid"><h3>' + esc(c.name) + '</h3><small>' + fmtDate(b.class_date) + ' · with ' + esc(c.coach) + '</small></div><span></span>' +
+      '<div class="acts">' + (canCancel ? '<button class="btn sm d" data-cancel="' + b.id + '">Cancel</button>' : '<span class="pill">Completed</span>') + '</div></div>'; }
+  v.innerHTML = '<h2 class="hello">My <em>bookings</em></h2><p class="subt">Your upcoming and past classes.</p>' +
+    '<div class="dh">Upcoming (' + up.length + ')</div>' + (up.length ? up.map(function (b) { return row(b, true); }).join('') : '<div class="empty">Nothing booked yet. Head to the schedule and grab a spot.</div>') +
+    '<div class="dh" style="margin-top:30px">Past (' + past.length + ')</div>' + (past.length ? past.map(function (b) { return row(b, false); }).join('') : '<div class="empty">No past classes yet.</div>');
+  bindCancel(v, function () { renderBookings(v); });
+}
+function renderProfile(v) {
+  v.innerHTML = '<h2 class="hello">Your <em>profile</em></h2><p class="subt">Keep your details up to date.</p>' +
+    '<div class="panel" style="max-width:520px"><form id="pf" novalidate>' +
+    '<div class="fld"><label for="n">Full name</label><input id="n" value="' + esc(me.full_name) + '" required></div>' +
+    '<div class="fld"><label for="e">Email</label><input id="e" value="' + esc(me.email) + '" disabled></div>' +
+    '<div class="fld"><label for="p">Phone</label><input id="p" type="tel" value="' + esc(me.phone) + '"></div>' +
+    '<div class="fld"><label for="m">Membership</label><select id="m">' + [['Drop-in', 'Drop-in · $25 / class'], ['Monthly', 'Monthly · $129'], ['Annual', 'Annual · $1,290']].map(function (o) { return '<option value="' + o[0] + '"' + (me.membership === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    '<button class="btn p" id="sv" type="submit" style="width:100%">Save changes</button><p class="msg" id="pm" role="status"></p></form></div>';
+  $('#pf').onsubmit = function (e) {
+    e.preventDefault(); var b = $('#sv'), m = $('#pm'), name = $('#n').value.trim();
+    if (!name) { m.className = 'msg bad'; m.textContent = 'Please enter your name.'; return; }
+    b.disabled = true; b.textContent = 'Saving…';
+    db.from('pf_members').update({ full_name: name, phone: $('#p').value.trim(), membership: $('#m').value }).eq('id', me.id).select().single().then(function (r) {
+      b.disabled = false; b.textContent = 'Save changes';
+      if (r.error) { m.className = 'msg bad'; m.textContent = 'Could not save. Please try again.'; return; }
+      me = r.data; m.className = 'msg good'; m.textContent = 'Saved.'; toast('Profile updated');
+    });
+  };
+}
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Peak Fitness Studio</title>
+<meta name="description" content="Admin dashboard for Peak Fitness Studio in Denver: classes, members and class rosters.">
+<meta property="og:title" content="Admin · Peak Fitness Studio">
+<meta property="og:description" content="Manage classes, members and rosters.">
+<meta property="og:type" content="website">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="root"><p class="load" style="padding:40px">Loading…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+<script>
+var root = $('#root'), me, classes = [], members = [], bookings = [], api, cur = 'overview', rosterSel = { c: '', d: '' };
+var NAMES = ['HIIT', 'Strength', 'Yoga', 'Spin', 'Boxing', 'Mobility'], COACHES = ['Marcus Reed', 'Jada Williams', 'Priya Nair', 'Sofia Alvarez'];
+
+function boot() {
+  db.auth.getSession().then(function (r) {
+    var s = r.data.session;
+    if (!s) { authUI(root, { allowSignup: false, badge: 'Admin', title: 'Admin sign in', sub: 'For Peak Fitness staff only.', onDone: boot }); return; }
+    db.from('pf_members').select('*').eq('id', s.user.id).maybeSingle().then(function (r2) {
+      if (!r2.data || !r2.data.is_admin) {
+        root.innerHTML = '<div class="auth"><div class="ac"><a class="brand" href="index.html"><i></i>Peak Fitness</a><h1>No access</h1><p class="sub">This area is for admins only. Your account is a regular member account.</p><a class="btn p" href="member.html">Go to member area</a><button class="btn" id="lg" style="margin-top:10px">Log out</button></div></div>';
+        $('#lg').onclick = function () { db.auth.signOut().then(boot); }; return;
+      }
+      me = r2.data;
+      api = shell(root, {
+        badge: 'Admin', user: me, onOut: boot, onNav: render,
+        links: '<a class="tl" href="member.html">Member view</a>',
+        items: [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'classes', label: 'Classes', icon: 'cal' }, { id: 'members', label: 'Members', icon: 'users' }, { id: 'rosters', label: 'Rosters', icon: 'list' }]
+      });
+      api.go('overview');
+    });
+  });
+}
+function load() {
+  return Promise.all([db.from('pf_classes').select('*').order('time'), db.from('pf_members').select('*').order('full_name'), db.from('pf_bookings').select('*').limit(5000)]).then(function (r) {
+    classes = r[0].data || []; members = r[1].data || []; bookings = r[2].data || [];
+  });
+}
+function render(id) {
+  cur = id; var v = api.view; v.innerHTML = '<p class="load">Loading…</p>';
+  load().then(function () { if (cur !== id) return; ({ overview: overview, classes: classesView, members: membersView, rosters: rostersView })[id](v); });
+}
+function cname(id) { var c = classes.filter(function (x) { return x.id === id; })[0]; return c; }
+function mname(id) { return members.filter(function (x) { return x.id === id; })[0]; }
+function count(cid, d) { return bookings.filter(function (b) { return b.class_id === cid && b.class_date === d; }).length; }
+
+function overview(v) {
+  var n = nowDenver(), dow = dowOf(n.date), mon = addDays(n.date, -((dow + 6) % 7)), days = [], mx = 1, wk = 0;
+  for (var i = 0; i < 7; i++) { var d = addDays(mon, i), c = bookings.filter(function (b) { return b.class_date === d; }).length; wk += c; mx = Math.max(mx, c); days.push({ d: d, c: c }); }
+  var today = classes.filter(function (c) { return c.day === dow; });
+  var tb = 0; today.forEach(function (c) { tb += count(c.id, n.date); });
+  v.innerHTML = '<h2 class="hello">Good to see you, <em>' + esc((me.full_name || 'admin').split(' ')[0]) + '.</em></h2><p class="subt">Here\'s how the studio is doing this week.</p>' +
+    '<div class="cards"><div class="sc"><small>Today\'s classes</small><b>' + today.length + '</b></div><div class="sc"><small>Total members</small><b>' + members.filter(function (m) { return !m.is_admin; }).length + '</b></div><div class="sc"><small>Bookings this week</small><b>' + wk + '</b></div><div class="sc"><small>Booked in today</small><b>' + tb + '</b></div></div>' +
+    '<div class="two"><div class="panel"><h2>Bookings per day</h2><div class="bars">' + days.map(function (x) {
+      return '<div class="' + (x.d === n.date ? 't' : '') + '"><b>' + x.c + '</b><span style="height:' + Math.round(x.c / mx * 130) + 'px"></span>' + DAYS3[dowOf(x.d)] + '</div>'; }).join('') + '</div></div>' +
+    '<div class="panel"><h2>Today\'s classes</h2>' + (today.length ? today.map(function (c) { return '<div class="li"><div><b>' + esc(c.name) + '</b><small>' + fmtTime(c.time) + ' · ' + esc(c.coach) + '</small></div><span class="pill ' + (count(c.id, n.date) >= c.capacity ? 'full' : 'ok') + '">' + count(c.id, n.date) + '/' + c.capacity + '</span></div>'; }).join('') : '<div class="empty">No classes today.</div>') + '</div></div>';
+}
+
+function classesView(v) {
+  var sorted = classes.slice().sort(function (a, b) { return ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.time.localeCompare(b.time); });
+  v.innerHTML = '<div class="ph"><div><h2 class="hello">Weekly <em>classes</em></h2><p class="subt" style="margin-bottom:0">These repeat every week.</p></div><button class="btn p" id="add">+ Add class</button></div>' +
+    (sorted.length ? '<div class="tw"><table><thead><tr><th>Class</th><th>Coach</th><th>Day</th><th>Time</th><th>Spots</th><th></th></tr></thead><tbody>' + sorted.map(function (c) {
+      return '<tr><td><b>' + esc(c.name) + '</b></td><td>' + esc(c.coach) + '</td><td>' + DAYS[c.day] + '</td><td>' + fmtTime(c.time) + '</td><td>' + c.capacity + '</td><td><div class="acts"><button class="btn sm" data-e="' + c.id + '">Edit</button><button class="btn sm d" data-x="' + c.id + '">Delete</button></div></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">No classes yet. Add your first one.</div>');
+  $('#add').onclick = function () { classForm(null); };
+  v.querySelectorAll('[data-e]').forEach(function (b) { b.onclick = function () { classForm(cname(b.dataset.e)); }; });
+  v.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () {
+    var c = cname(b.dataset.x);
+    confirmBox('Delete ' + c.name + ' (' + DAYS[c.day] + ' ' + fmtTime(c.time) + ')? All its bookings will be removed too.', 'Delete class').then(function (ok) {
+      if (!ok) return;
+      db.from('pf_classes').delete().eq('id', c.id).then(function (r) { toast(r.error ? 'Could not delete.' : 'Class deleted.', !!r.error); render('classes'); });
+    });
+  }; });
+}
+function classForm(c) {
+  var opts = function (arr, sel) { return arr.map(function (x) { return '<option' + (x === sel ? ' selected' : '') + '>' + x + '</option>'; }).join(''); };
+  var d = modal('<h2>' + (c ? 'Edit class' : 'Add class') + '</h2><form id="cf" novalidate>' +
+    '<div class="fld"><label for="cn">Class</label><select id="cn">' + opts(NAMES, c && c.name) + '</select></div>' +
+    '<div class="fld"><label for="cc">Coach</label><input id="cc" list="coaches" value="' + esc(c ? c.coach : COACHES[0]) + '"><datalist id="coaches">' + COACHES.map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></div>' +
+    '<div class="grid2"><div class="fld"><label for="cd">Day</label><select id="cd">' + DAYS.map(function (x, i) { return '<option value="' + i + '"' + ((c ? c.day : 1) === i ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
+    '<div class="fld"><label for="ct">Time</label><input id="ct" type="time" value="' + (c ? c.time.slice(0, 5) : '06:00') + '" required></div></div>' +
+    '<div class="fld"><label for="cs">Spots</label><input id="cs" type="number" min="1" max="60" value="' + (c ? c.capacity : 12) + '"></div>' +
+    '<p class="msg" id="cm" role="status"></p><div class="mrow"><button type="button" class="btn" id="cx">Cancel</button><button class="btn p" id="cb">Save</button></div></form>');
+  $('#cx', d).onclick = function () { d.close(); };
+  $('#cf', d).onsubmit = function (e) {
+    e.preventDefault();
+    var row = { name: $('#cn', d).value, coach: $('#cc', d).value.trim(), day: +$('#cd', d).value, time: $('#ct', d).value, capacity: +$('#cs', d).value };
+    if (!row.coach || !row.time || !(row.capacity > 0)) { $('#cm', d).className = 'msg bad'; $('#cm', d).textContent = 'Please fill in every field.'; return; }
+    $('#cb', d).disabled = true; $('#cb', d).textContent = 'Saving…';
+    (c ? db.from('pf_classes').update(row).eq('id', c.id) : db.from('pf_classes').insert(row)).then(function (r) {
+      if (r.error) { $('#cb', d).disabled = false; $('#cb', d).textContent = 'Save'; $('#cm', d).className = 'msg bad'; $('#cm', d).textContent = 'Could not save. Please try again.'; return; }
+      d.close(); toast(c ? 'Class updated.' : 'Class added.'); render('classes');
+    });
+  };
+}
+
+function membersView(v) {
+  var n = nowDenver();
+  v.innerHTML = '<h2 class="hello">Studio <em>members</em></h2><p class="subt">Click a member to see their bookings.</p>' +
+    '<div class="tools"><input id="q" type="search" placeholder="Search by name or email" aria-label="Search members"><select id="f" aria-label="Filter by plan"><option value="">All plans</option><option>Drop-in</option><option>Monthly</option><option>Annual</option></select></div><div id="ml"></div>';
+  function draw() {
+    var q = $('#q').value.toLowerCase(), f = $('#f').value;
+    var list = members.filter(function (m) { return (!f || m.membership === f) && (m.full_name + ' ' + m.email).toLowerCase().indexOf(q) > -1; });
+    $('#ml').innerHTML = list.length ? '<div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Plan</th><th>Bookings</th></tr></thead><tbody>' + list.map(function (m) {
+      var bc = bookings.filter(function (b) { return b.user_id === m.id; }).length;
+      return '<tr class="cr" tabindex="0" data-m="' + m.id + '"><td><b>' + esc(m.full_name || '—') + '</b>' + (m.is_admin ? ' <span class="pill ok">Admin</span>' : '') + '</td><td>' + esc(m.email) + '</td><td>' + esc(m.phone || '—') + '</td><td><span class="pill">' + esc(m.membership) + '</span></td><td>' + bc + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">No members match your search.</div>';
+    $('#ml').querySelectorAll('[data-m]').forEach(function (r) { var open = function () { memberModal(mname(r.dataset.m), n); }; r.onclick = open; r.onkeydown = function (e) { if (e.key === 'Enter') open(); }; });
+  }
+  $('#q').oninput = draw; $('#f').onchange = draw; draw();
+}
+function memberModal(m, n) {
+  var bs = bookings.filter(function (b) { return b.user_id === m.id; }).sort(function (a, b) { return b.class_date.localeCompare(a.class_date); });
+  var d = modal('<h2>' + esc(m.full_name) + '</h2><p class="plan"><span class="pill ok">' + esc(m.membership) + '</span>' + esc(m.email) + '</p><div style="margin-top:14px;max-height:50vh;overflow:auto">' +
+    (bs.length ? bs.map(function (b) { var c = cname(b.class_id) || { name: 'Deleted class', time: '00:00', coach: '' }; var past = b.class_date < n.date;
+      return '<div class="li"><div><b>' + esc(c.name) + '</b><small>' + fmtDate(b.class_date) + ' · ' + fmtTime(c.time) + '</small></div><span class="pill ' + (past ? '' : 'ok') + '">' + (past ? 'Past' : 'Upcoming') + '</span></div>'; }).join('') : '<div class="empty">No bookings yet.</div>') +
+    '</div><div class="mrow"><button class="btn" id="mc">Close</button></div>');
+  $('#mc', d).onclick = function () { d.close(); };
+}
+
+function rostersView(v) {
+  var n = nowDenver();
+  if (!classes.length) { v.innerHTML = '<h2 class="hello"><em>Rosters</em></h2><div class="empty">Add a class first.</div>'; return; }
+  var sorted = classes.slice().sort(function (a, b) { return ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.time.localeCompare(b.time); });
+  if (!rosterSel.c || !cname(rosterSel.c)) rosterSel.c = sorted[0].id;
+  function dates(c) { var out = []; for (var i = -14; i <= 14; i++) { var d = addDays(n.date, i); if (dowOf(d) === c.day) out.push(d); } return out; }
+  function draw() {
+    var c = cname(rosterSel.c), ds = dates(c);
+    if (ds.indexOf(rosterSel.d) < 0) rosterSel.d = ds.filter(function (d) { return d >= n.date; })[0] || ds[ds.length - 1];
+    var list = bookings.filter(function (b) { return b.class_id === c.id && b.class_date === rosterSel.d; });
+    v.innerHTML = '<h2 class="hello">Class <em>rosters</em></h2><p class="subt">See who is booked in.</p>' +
+      '<div class="tools"><select id="rc" style="flex:1 1 240px" aria-label="Class">' + sorted.map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + DAYS3[x.day] + ' ' + fmtTime(x.time) + ' · ' + esc(x.name) + '</option>'; }).join('') + '</select>' +
+      '<select id="rd" aria-label="Date">' + ds.map(function (d) { return '<option value="' + d + '"' + (d === rosterSel.d ? ' selected' : '') + '>' + fmtDate(d) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="panel"><div class="ph"><div><h2>' + esc(c.name) + ' · ' + fmtTime(c.time) + '</h2><span class="plan">with ' + esc(c.coach) + '</span></div><span class="pill ' + (list.length >= c.capacity ? 'full' : 'ok') + '">' + list.length + ' / ' + c.capacity + ' booked</span></div>' +
+      (list.length ? list.map(function (b, i) { var m = mname(b.user_id) || { full_name: 'Unknown', email: '', membership: '' };
+        return '<div class="li"><div><b>' + (i + 1) + '. ' + esc(m.full_name) + '</b><small>' + esc(m.email) + ' · ' + esc(m.membership) + '</small></div><button class="btn sm d" data-rm="' + b.id + '">Remove</button></div>'; }).join('') : '<div class="empty">Nobody is booked into this class yet.</div>') + '</div>';
+    $('#rc').onchange = function () { rosterSel.c = this.value; rosterSel.d = ''; draw(); };
+    $('#rd').onchange = function () { rosterSel.d = this.value; draw(); };
+    v.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () {
+      confirmBox('Remove this member from the class?', 'Remove').then(function (ok) {
+        if (!ok) return;
+        db.from('pf_bookings').delete().eq('id', b.dataset.rm).then(function (r) { toast(r.error ? 'Could not remove.' : 'Removed from class.', !!r.error); load().then(draw); });
+      });
+    }; });
+  }
+  draw();
+}
+boot();
+</script>
+</body>
+</html>
