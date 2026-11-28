@@ -44,7 +44,8 @@ nav.s{background:rgba(10,10,11,.82);backdrop-filter:blur(14px);border-color:var(
 .hero{position:relative;min-height:100svh;display:flex;align-items:center;padding:110px 0 60px;overflow:hidden}
 #gl{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 70% 45%,rgba(198,255,61,.12),transparent 70%);z-index:0}
-.hc{position:relative;z-index:2;pointer-events:none}
+.hc{position:relative;z-index:2;pointer-events:none;width:100%}
+@media(max-width:700px){.bt .btn{width:100%}}
 .hc a{pointer-events:auto}
 .hero h1{font-size:clamp(46px,9vw,112px);font-weight:700;max-width:9.5em}
 .hero h1 span{color:var(--lime);display:block}
@@ -267,7 +268,7 @@ D.add(cyl(.23,1.5,dark,0,6));
 G.add(D);S.add(G);
 var tgt=0,cur=0,mx=0,my=0;
 addEventListener('pointermove',function(e){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
-function size(){var w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();G.scale.setScalar(w<700?.62:1);G.position.set(w<700?0:2.2,w<700?1.6:0,0)}
+function size(){var w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();G.scale.setScalar(w<700?.48:w<1000?.55:.68);G.position.set(w<700?0:w<1000?1.6:2.7,0,0)}
 size();addEventListener('resize',size);
 var still=matchMedia('(prefers-reduced-motion:reduce)').matches,t=0;
 (function loop(){requestAnimationFrame(loop);if(scrollY>innerHeight*1.4)return;
@@ -276,7 +277,7 @@ var still=matchMedia('(prefers-reduced-motion:reduce)').matches,t=0;
  G.rotation.y=t+cur*2.4+mx*.5;
  G.rotation.x=.35+cur*.9+my*.3;
  G.rotation.z=-.3+cur*.6;
- G.position.y=(innerWidth<700?1.6:0)+cur*1.2+Math.sin(t*2)*.08;
+ G.position.y=(innerWidth<700?1.9:0)+cur*1.2+Math.sin(t*2)*.08;
  R.render(S,cam)})();
 })();
 </script>
