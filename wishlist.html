@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Wishlist | NPN Dev</title>
+<meta name="description" content="Products you saved at NPN Dev. Move them to your cart, check live stock and price changes, or remove them.">
+<link rel="canonical" href="wishlist.html">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="wishlist">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="container">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span>Wishlist</span></nav>
+    <div class="section-head" style="margin-top:22px">
+      <div><span class="eyebrow">Saved for later</span><h1 style="font-size:clamp(1.8rem,3vw,2.5rem)">Your wishlist</h1>
+      <p class="lead">We keep an eye on stock and price for everything saved here.</p></div>
+      <div class="btn-row"><button class="btn" id="move-all">Move all to cart</button><a class="btn btn--ghost" href="shop.html">Keep shopping</a></div>
+    </div>
+    <div id="wish-root"></div>
+
+    <section class="section">
+      <div class="section-head"><div><span class="eyebrow">Popular right now</span><h2>Best sellers to compare</h2></div></div>
+      <div class="grid grid--4" id="best-grid"></div>
+    </section>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI;
+
+  function render() {
+    var ids = N.wishlist();
+    var items = ids.map(N.product).filter(Boolean);
+    var root = document.getElementById('wish-root');
+
+    if (!items.length) {
+      root.innerHTML = '<div class="empty"><h3>Nothing saved yet</h3>' +
+        '<p>Tap the heart on any product to save it here — we will show you live stock and price.</p>' +
+        '<a class="btn btn--accent" href="shop.html">Browse the shop</a></div>';
+      return;
+    }
+
+    var total = items.reduce(function (n, p) { return n + p.price; }, 0);
+    var saved = items.reduce(function (n, p) { return n + (p.compareAt ? p.compareAt - p.price : 0); }, 0);
+
+    root.innerHTML =
+      '<div class="toolbar"><strong>' + items.length + ' saved ' + (items.length === 1 ? 'product' : 'products') + '</strong>' +
+      '<span class="small muted">Wishlist value ' + N.money(total) + (saved ? ' · you would save ' + N.money(saved) + ' today' : '') + '</span></div>' +
+      '<div class="grid grid--4">' + items.map(U.productCard).join('') + '</div>';
+    U.reveal();
+  }
+
+  document.getElementById('move-all').addEventListener('click', function () {
+    var items = N.wishlist().map(N.product).filter(Boolean);
+    if (!items.length) { U.toast('Your wishlist is empty.', 'warn'); return; }
+    var moved = 0;
+    items.forEach(function (p) {
+      if (p.stock > 0) {
+        var first = {};
+        Object.keys(p.variants || {}).forEach(function (g) { first[g] = p.variants[g][0]; });
+        N.cartAdd(p.id, first, 1);
+        moved++;
+      }
+    });
+    U.refreshCounts();
+    U.renderDrawer();
+    U.toast(moved + ' item' + (moved === 1 ? '' : 's') + ' moved to your cart.', 'ok');
+    U.openCart();
+  });
+
+  var best = N.products().filter(function (p) { return p.bestseller; }).slice(0, 4);
+  document.getElementById('best-grid').innerHTML = best.map(U.productCard).join('');
+
+  document.addEventListener('npn:cart', render);
+  render();
+  U.reveal();
+})();
+</script>
+</body>
+</html>

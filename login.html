@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log In to Your Account | NPN Dev</title>
+<meta name="description" content="Log in to NPN Dev to see your orders, saved addresses, wishlist and tracking details.">
+<link rel="canonical" href="login.html">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="login">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="auth-wrap">
+    <div class="auth-side">
+      <a class="logo" href="index.html" style="color:#fff;margin-bottom:26px"><span class="logo-mark" style="background:#FF5C39">NPN</span><span>NPN Dev<small style="color:#FFB4A2">Phones &amp; laptops</small></span></a>
+      <span class="eyebrow eyebrow--light">Your account</span>
+      <h2>Everything about your orders, in one place</h2>
+      <ul>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Track every order with live status and tracking numbers.</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Save addresses so checkout takes ten seconds.</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Keep a wishlist that shows live stock and price changes.</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Download invoices and warranty documents any time.</span></li>
+      </ul>
+    </div>
+    <div class="auth-main">
+      <div class="auth-card">
+        <h1 style="font-size:1.9rem">Log in</h1>
+        <p class="muted">Welcome back. Use the email you ordered with.</p>
+
+        <div class="notice notice--info" style="margin:18px 0">
+          <span><b>Accounts need the store database.</b> Passwords and sessions are stored and checked by the store’s backend, not in the browser. Connect the project and this form will sign you in for real — until then you can continue as a guest and still order, track and keep your addresses.</span>
+        </div>
+
+        <form id="login-form" novalidate>
+          <div class="field"><label for="li-email">Email address</label>
+            <input class="input" id="li-email" type="email" autocomplete="email" required>
+            <span class="error-text">Enter a valid email address.</span></div>
+          <div class="field"><label for="li-pass">Password</label>
+            <input class="input" id="li-pass" type="password" autocomplete="current-password" required>
+            <span class="error-text">Enter your password (at least 8 characters).</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px">
+            <label class="check"><input type="checkbox" id="li-remember" checked> Keep me logged in</label>
+            <button class="link-arrow" type="button" id="forgot" style="background:none;border:0;cursor:pointer;padding:0">Forgot password?</button>
+          </div>
+          <div id="login-msg"></div>
+          <button class="btn btn--accent btn--block btn--lg" type="submit">Log in</button>
+        </form>
+
+        <div class="divider">or</div>
+        <button class="btn btn--ghost btn--block" id="guest-btn" type="button">Continue as guest</button>
+        <p class="small muted center" style="margin-top:16px">New to NPN Dev? <a href="signup.html" style="text-decoration:underline;color:#0A1733;font-weight:600">Create an account</a></p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI;
+
+  function guestContinue(email, name) {
+    N.setSession({ name: name || (email.split('@')[0]), email: email, guest: true });
+    N.saveProfile({ email: email, name: name || N.profile().name });
+    U.toast('Guest session started for ' + email, 'ok');
+    setTimeout(function () { location.href = 'profile.html'; }, 500);
+  }
+
+  document.getElementById('login-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = document.getElementById('li-email').value.trim();
+    var pass = document.getElementById('li-pass').value;
+    var okEmail = email.indexOf('@') > 0 && email.indexOf('.') > 0;
+    var okPass = pass.length >= 8;
+    document.getElementById('li-email').parentElement.classList.toggle('has-error', !okEmail);
+    document.getElementById('li-pass').parentElement.classList.toggle('has-error', !okPass);
+    var msg = document.getElementById('login-msg');
+    if (!okEmail || !okPass) {
+      msg.innerHTML = '<div class="notice notice--warn" style="margin-bottom:14px"><span>Please check the highlighted fields.</span></div>';
+      return;
+    }
+    msg.innerHTML = '<div class="notice notice--info" style="margin-bottom:14px"><span>Real password sign-in is handled by the store’s backend, which is not connected yet. Your email checks out, so you can continue as a guest now — connect the project and the same credentials will log you in properly.</span></div>' +
+      '<button class="btn btn--accent btn--block" id="guest-from-login" type="button" style="margin-bottom:14px">Continue as guest with ' + N.escapeHtml(email) + '</button>';
+    document.getElementById('guest-from-login').addEventListener('click', function () { guestContinue(email); });
+  });
+
+  document.getElementById('guest-btn').addEventListener('click', function () {
+    var email = document.getElementById('li-email').value.trim();
+    if (!email) {
+      var typed = prompt('Which email should we use for your guest session?', 'you@example.com');
+      if (!typed) return;
+      email = typed.trim();
+    }
+    guestContinue(email);
+  });
+
+  document.getElementById('forgot').addEventListener('click', function () {
+    var email = document.getElementById('li-email').value.trim();
+    U.toast(email ? 'Password reset links are sent by the store backend once connected.' : 'Enter your email first, then tap again.', email ? 'warn' : 'warn');
+  });
+
+  if (N.session()) U.toast('You are already signed in as ' + N.session().email + '.');
+})();
+</script>
+</body>
+</html>

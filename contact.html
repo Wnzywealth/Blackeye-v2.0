@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact NPN Dev — Support, Warranty &amp; Business Orders</title>
+<meta name="description" content="Talk to the NPN Dev team about an order, warranty claim, business order or product advice. Email, phone and live chat hours.">
+<link rel="canonical" href="contact.html">
+<meta property="og:title" content="Contact NPN Dev">
+<meta property="og:description" content="Support, warranty claims and business orders — answered by real people.">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="contact">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="container">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span>Contact</span></nav>
+    <div class="section-head" style="margin-top:22px">
+      <div><span class="eyebrow">We answer fast</span><h1 style="font-size:clamp(1.8rem,3vw,2.5rem)">Contact NPN Dev</h1>
+      <p class="lead">Orders, warranty claims, business quotes or advice on which laptop to buy — a real person replies, usually within a couple of hours on weekdays.</p></div>
+    </div>
+
+    <div class="contact-grid">
+      <div>
+        <div class="info-tile"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/></svg>
+          <div><h3 style="font-size:1rem">Email support</h3><p style="margin:0">support@npndev.com · replies within 2 working hours</p></div></div>
+        <div class="info-tile"><svg viewBox="0 0 24 24"><path d="M5 3h4l2 5-2.5 1.5a12 12 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.2 2 2 0 0 1 5 3z"/></svg>
+          <div><h3 style="font-size:1rem">Call us</h3><p style="margin:0">+1 (415) 555-0142 · Mon–Fri, 9am–6pm PT</p></div></div>
+        <div class="info-tile"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          <div><h3 style="font-size:1rem">Visit the workshop</h3><p style="margin:0">221 Market Street, Suite 900, San Francisco, CA 94105</p></div></div>
+        <div class="info-tile"><svg viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg>
+          <div><h3 style="font-size:1rem">Order help</h3><p style="margin:0">Already ordered? Track it with your order number — <a href="tracking.html" style="text-decoration:underline">track an order</a>.</p></div></div>
+
+        <div class="accordion" style="margin-top:24px">
+          <details open><summary>How quickly do you reply?</summary><div class="acc-body">Weekday emails are answered within two working hours, and warranty claims within one business day. Calls are answered by the same team that packs your order.</div></details>
+          <details><summary>Can I collect from the workshop?</summary><div class="acc-body">Yes — choose “collect in person” at checkout and we will email when your unit has passed its final check, usually the same day.</div></details>
+          <details><summary>Do you handle business and education orders?</summary><div class="acc-body">We supply volume orders with consolidated invoicing, asset tagging and next-business-day replacement units. Send quantities through the form and we will quote within one working day.</div></details>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Send us a message</h3>
+        <p class="small muted">Every message reaches a person, not a bot.</p>
+        <form id="contact-form" novalidate>
+          <div class="field-row">
+            <div class="field"><label for="ct-name">Your name</label><input class="input" id="ct-name" required><span class="error-text">Enter your name.</span></div>
+            <div class="field"><label for="ct-email">Email</label><input class="input" id="ct-email" type="email" required><span class="error-text">Enter a valid email.</span></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="ct-topic">Topic</label>
+              <select class="input" id="ct-topic">
+                <option>Order status</option><option>Warranty or repair</option><option>Return or refund</option>
+                <option>Product advice</option><option>Business or bulk order</option><option>Something else</option>
+              </select></div>
+            <div class="field"><label for="ct-order">Order number <span class="muted">(optional)</span></label><input class="input" id="ct-order" placeholder="NPN-100482"></div>
+          </div>
+          <div class="field"><label for="ct-message">How can we help?</label><textarea class="input" id="ct-message" required placeholder="Include the model, order number and what you need."></textarea><span class="error-text">Tell us a little about your question.</span></div>
+          <label class="check" style="margin-bottom:16px"><input type="checkbox" id="ct-copy" checked> Email me a copy of this message</label>
+          <div id="contact-msg"></div>
+          <button class="btn btn--accent btn--block" type="submit">Send message</button>
+        </form>
+
+        <div class="notice notice--info" style="margin-top:16px">
+          <span><b>Prefer your own mail app?</b> <a href="mailto:support@npndev.com?subject=NPN%20Dev%20enquiry" style="text-decoration:underline">Open an email to support@npndev.com</a> instead.</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="section">
+      <div class="grid grid--3">
+        <div class="trust-item"><span class="trust-icon"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.4-3 8-7 9-4-1-7-4.6-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+          <div><h3>Warranty claims</h3><p>Send the serial number and a short description. We book the repair or replace the unit — you do not deal with the manufacturer.</p></div></div>
+        <div class="trust-item"><span class="trust-icon"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg></span>
+          <div><h3>Returns</h3><p>30 days on unused items in original packaging. We email a prepaid label for faulty devices.</p></div></div>
+        <div class="trust-item"><span class="trust-icon"><svg viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg></span>
+          <div><h3>Delivery questions</h3><p>Track any order with your number, or ask us to chase the courier — we will update you the same day.</p></div></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI;
+  var form = document.getElementById('contact-form');
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var ok = true;
+    [['ct-name', function (v) { return !!v.trim(); }],
+     ['ct-email', function (v) { return v.indexOf('@') > 0 && v.indexOf('.') > 0; }],
+     ['ct-message', function (v) { return v.trim().length > 9; }]].forEach(function (pair) {
+      var el = document.getElementById(pair[0]);
+      var bad = !pair[1](el.value);
+      el.parentElement.classList.toggle('has-error', bad);
+      if (bad) ok = false;
+    });
+    var msg = document.getElementById('contact-msg');
+    if (!ok) {
+      msg.innerHTML = '<div class="notice notice--warn" style="margin-bottom:14px"><span>Please complete the highlighted fields — a sentence or two is enough.</span></div>';
+      return;
+    }
+    var list = N.read('npn.messages', []);
+    list.push({
+      name: document.getElementById('ct-name').value.trim(),
+      email: document.getElementById('ct-email').value.trim(),
+      topic: document.getElementById('ct-topic').value,
+      order: document.getElementById('ct-order').value.trim(),
+      message: document.getElementById('ct-message').value.trim(),
+      copy: document.getElementById('ct-copy').checked,
+      at: new Date().toISOString()
+    });
+    N.write('npn.messages', list);
+
+    msg.innerHTML = '<div class="notice notice--success" style="margin-bottom:14px"><span><b>Thanks, ' + N.escapeHtml(document.getElementById('ct-name').value.trim().split(' ')[0]) +
+      ' — your message is with our support team.</b> We reply to ' + N.escapeHtml(document.getElementById('ct-email').value.trim()) +
+      ' within two working hours. Reference: <b>MSG-' + String(1000 + list.length) + '</b>.</span></div>';
+    form.reset();
+    U.toast('Message sent to support.', 'ok');
+  });
+})();
+</script>
+</body>
+</html>

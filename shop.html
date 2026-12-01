@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop Phones, Laptops &amp; Accessories | NPN Dev</title>
+<meta name="description" content="Browse every phone, laptop and accessory in stock at NPN Dev. Filter by brand, category, price and availability, compare specs and check out securely.">
+<link rel="canonical" href="shop.html">
+<meta property="og:title" content="Shop phones, laptops and accessories | NPN Dev">
+<meta property="og:description" content="Filter by brand, price and stock, then sort by rating, price or popularity.">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="shop">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="container">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span>Shop</span></nav>
+    <div class="section-head" style="margin-top:22px">
+      <div>
+        <span class="eyebrow" id="shop-eyebrow">Full catalogue</span>
+        <h1 id="shop-title" style="font-size:clamp(1.8rem,3vw,2.6rem)">All products</h1>
+        <p class="lead" id="shop-sub">Search, filter and sort the whole catalogue. Prices include warranty and are updated live from our stock system.</p>
+      </div>
+    </div>
+  </div>
+
+  <section class="section section--tight" style="padding-top:0">
+    <div class="container">
+      <div class="shop-layout">
+        <!-- ---------------- filters ---------------- -->
+        <form class="filters" id="filters" aria-label="Product filters">
+          <div class="filter-group">
+            <h3>Search</h3>
+            <label class="sr-only" for="f-q">Search products</label>
+            <input class="input" id="f-q" type="search" placeholder="e.g. iPhone, OLED, 16GB">
+          </div>
+          <div class="filter-group">
+            <h3>Category</h3>
+            <div class="filter-list" id="f-cats"></div>
+          </div>
+          <div class="filter-group">
+            <h3>Brand</h3>
+            <div class="filter-list" id="f-brands"></div>
+          </div>
+          <div class="filter-group">
+            <h3>Price range</h3>
+            <div class="range-row">
+              <label class="sr-only" for="f-min">Minimum price</label>
+              <input class="input" id="f-min" type="number" min="0" placeholder="Min" inputmode="numeric">
+              <span class="muted">–</span>
+              <label class="sr-only" for="f-max">Maximum price</label>
+              <input class="input" id="f-max" type="number" min="0" placeholder="Max" inputmode="numeric">
+            </div>
+          </div>
+          <div class="filter-group">
+            <h3>Availability</h3>
+            <label class="check"><input type="checkbox" id="f-stock"> In stock only</label>
+            <label class="check" style="margin-top:9px"><input type="checkbox" id="f-deals"> On sale only</label>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn--block" type="submit">Apply filters</button>
+            <button class="btn btn--ghost btn--block" type="button" id="f-clear">Clear all</button>
+          </div>
+        </form>
+
+        <!-- ---------------- results ---------------- -->
+        <div>
+          <div class="toolbar">
+            <strong id="result-count">—</strong>
+            <span class="small muted" id="result-note"></span>
+            <div class="grow"></div>
+            <label class="small" for="sort">Sort by</label>
+            <select class="input" id="sort" style="width:auto;min-width:190px">
+              <option value="featured">Featured</option>
+              <option value="popular">Most popular</option>
+              <option value="rating">Highest rated</option>
+              <option value="price-asc">Price: low to high</option>
+              <option value="price-desc">Price: high to low</option>
+              <option value="discount">Biggest discount</option>
+              <option value="name">Name A–Z</option>
+            </select>
+          </div>
+          <div class="chips" id="active-chips"></div>
+          <div class="grid grid--3" id="product-grid"></div>
+          <div class="pagination" id="pagination"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI;
+  var PER_PAGE = 9;
+  var params = N.params();
+
+  var state = {
+    q: params.q || '',
+    cats: params.category ? params.category.split(',') : [],
+    brands: params.brand ? params.brand.split(',') : [],
+    min: params.min ? Number(params.min) : null,
+    max: params.max ? Number(params.max) : null,
+    stock: params.stock === '1',
+    deals: params.deals === '1',
+    sort: params.sort || 'featured',
+    page: Math.max(1, parseInt(params.page || '1', 10))
+  };
+
+  /* headline copy follows the entry point */
+  var titles = {
+    phones: ['Phones', 'Flagship, mid-range and budget smartphones — all sealed with warranty.'],
+    laptops: ['Laptops', 'Ultrabooks, creator machines and gaming laptops with real spec sheets.'],
+    accessories: ['Accessories', 'Audio, power, storage and desk gear that actually pairs with your devices.']
+  };
+  if (state.cats.length === 1 && titles[state.cats[0]]) {
+    document.getElementById('shop-eyebrow').textContent = 'Category';
+    document.getElementById('shop-title').textContent = titles[state.cats[0]][0];
+    document.getElementById('shop-sub').textContent = titles[state.cats[0]][1];
+    document.title = titles[state.cats[0]][0] + ' in stock | NPN Dev';
+  } else if (state.deals) {
+    document.getElementById('shop-eyebrow').textContent = 'Today’s deals';
+    document.getElementById('shop-title').textContent = 'Reduced prices, real stock';
+    document.title = 'Today’s deals on phones & laptops | NPN Dev';
+  } else if (state.q) {
+    document.getElementById('shop-title').textContent = 'Results for “' + state.q + '”';
+    document.title = 'Search results for “' + state.q + '” | NPN Dev';
+  }
+
+  var all = N.products();
+  var cats = N.categories();
+  var brands = N.brands();
+
+  /* facets */
+  document.getElementById('f-cats').innerHTML = cats.map(function (c) {
+    var n = all.filter(function (p) { return p.category === c.slug; }).length;
+    return '<label class="check"><input type="checkbox" data-cat="' + c.slug + '"' + (state.cats.indexOf(c.slug) > -1 ? ' checked' : '') + '>' +
+      '<span>' + N.escapeHtml(c.name) + ' <span class="muted">(' + n + ')</span></span></label>';
+  }).join('');
+  document.getElementById('f-brands').innerHTML = brands.map(function (b) {
+    var n = all.filter(function (p) { return p.brand === b; }).length;
+    return '<label class="check"><input type="checkbox" data-brand="' + N.escapeHtml(b) + '"' + (state.brands.indexOf(b) > -1 ? ' checked' : '') + '>' +
+      '<span>' + N.escapeHtml(b) + ' <span class="muted">(' + n + ')</span></span></label>';
+  }).join('');
+
+  function readForm() {
+    state.q = document.getElementById('f-q').value.trim();
+    state.cats = [].slice.call(document.querySelectorAll('[data-cat]:checked')).map(function (i) { return i.getAttribute('data-cat'); });
+    state.brands = [].slice.call(document.querySelectorAll('[data-brand]:checked')).map(function (i) { return i.getAttribute('data-brand'); });
+    var min = document.getElementById('f-min').value, max = document.getElementById('f-max').value;
+    state.min = min === '' ? null : Number(min);
+    state.max = max === '' ? null : Number(max);
+    state.stock = document.getElementById('f-stock').checked;
+    state.deals = document.getElementById('f-deals').checked;
+    state.page = 1;
+  }
+
+  function filtered() {
+    var q = state.q.toLowerCase();
+    return all.filter(function (p) {
+      if (q) {
+        var hay = (p.name + ' ' + p.brand + ' ' + p.category + ' ' + JSON.stringify(p.specs) + ' ' + p.description).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      if (state.cats.length && state.cats.indexOf(p.category) === -1) return false;
+      if (state.brands.length && state.brands.indexOf(p.brand) === -1) return false;
+      if (state.min != null && p.price < state.min) return false;
+      if (state.max != null && p.price > state.max) return false;
+      if (state.stock && p.stock <= 0) return false;
+      if (state.deals && !(p.compareAt && p.compareAt > p.price)) return false;
+      return true;
+    }).sort(function (a, b) {
+      switch (state.sort) {
+        case 'price-asc': return a.price - b.price;
+        case 'price-desc': return b.price - a.price;
+        case 'rating': return b.rating - a.rating;
+        case 'popular': return b.ratingCount - a.ratingCount;
+        case 'discount': return N.discountPercent(b) - N.discountPercent(a);
+        case 'name': return a.name.localeCompare(b.name);
+        default: return (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || b.ratingCount - a.ratingCount;
+      }
+    });
+  }
+
+  function chipsHtml() {
+    var out = [];
+    state.cats.forEach(function (c) { out.push('<span class="chip">' + N.categoryName(c) + '<button data-rm-cat="' + c + '" aria-label="Remove category filter">×</button></span>'); });
+    state.brands.forEach(function (b) { out.push('<span class="chip">' + N.escapeHtml(b) + '<button data-rm-brand="' + N.escapeHtml(b) + '" aria-label="Remove brand filter">×</button></span>'); });
+    if (state.min != null) out.push('<span class="chip">From ' + N.money(state.min) + '<button data-rm="min" aria-label="Remove minimum price">×</button></span>');
+    if (state.max != null) out.push('<span class="chip">Up to ' + N.money(state.max) + '<button data-rm="max" aria-label="Remove maximum price">×</button></span>');
+    if (state.stock) out.push('<span class="chip">In stock only<button data-rm="stock" aria-label="Remove stock filter">×</button></span>');
+    if (state.deals) out.push('<span class="chip">On sale<button data-rm="deals" aria-label="Remove deals filter">×</button></span>');
+    if (state.q) out.push('<span class="chip">“' + N.escapeHtml(state.q) + '”<button data-rm="q" aria-label="Clear search">×</button></span>');
+    return out.join('');
+  }
+
+  function render() {
+    var list = filtered();
+    var pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+    if (state.page > pages) state.page = pages;
+    var slice = list.slice((state.page - 1) * PER_PAGE, state.page * PER_PAGE);
+
+    document.getElementById('result-count').textContent = list.length + (list.length === 1 ? ' product' : ' products');
+    document.getElementById('result-note').textContent = 'Showing ' + (slice.length ? ((state.page - 1) * PER_PAGE + 1) : 0) + '–' +
+      ((state.page - 1) * PER_PAGE + slice.length) + ' of ' + list.length;
+
+    document.getElementById('product-grid').innerHTML = slice.length ? slice.map(U.productCard).join('') :
+      '<div class="empty" style="grid-column:1/-1"><h3>No products match those filters</h3>' +
+      '<p>Try widening the price range, or clear the filters and start again.</p>' +
+      '<button class="btn" id="empty-clear">Clear all filters</button></div>';
+
+    document.getElementById('active-chips').innerHTML = chipsHtml();
+
+    var pg = '';
+    if (pages > 1) {
+      pg += '<button data-page="' + (state.page - 1) + '"' + (state.page === 1 ? ' disabled' : '') + ' aria-label="Previous page">‹</button>';
+      for (var i = 1; i <= pages; i++) {
+        pg += '<button data-page="' + i + '"' + (i === state.page ? ' aria-current="page"' : '') + '>' + i + '</button>';
+      }
+      pg += '<button data-page="' + (state.page + 1) + '"' + (state.page === pages ? ' disabled' : '') + ' aria-label="Next page">›</button>';
+    }
+    document.getElementById('pagination').innerHTML = pg;
+
+    /* keep the URL shareable */
+    var url = new URLSearchParams();
+    if (state.q) url.set('q', state.q);
+    if (state.cats.length) url.set('category', state.cats.join(','));
+    if (state.brands.length) url.set('brand', state.brands.join(','));
+    if (state.min != null) url.set('min', state.min);
+    if (state.max != null) url.set('max', state.max);
+    if (state.stock) url.set('stock', '1');
+    if (state.deals) url.set('deals', '1');
+    if (state.sort !== 'featured') url.set('sort', state.sort);
+    if (state.page > 1) url.set('page', state.page);
+    history.replaceState(null, '', location.pathname + (url.toString() ? '?' + url.toString() : ''));
+
+    U.reveal();
+  }
+
+  document.getElementById('filters').addEventListener('submit', function (e) {
+    e.preventDefault(); readForm(); render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.getElementById('sort').value = state.sort;
+  document.getElementById('sort').addEventListener('change', function (e) {
+    state.sort = e.target.value; state.page = 1; render();
+  });
+  document.getElementById('f-clear').addEventListener('click', function () { clearAll(); });
+  document.getElementById('filters').addEventListener('change', function (e) {
+    if (e.target.matches('[data-cat],[data-brand]')) { readForm(); render(); }
+  });
+
+  function clearAll() {
+    document.getElementById('f-q').value = '';
+    document.getElementById('f-min').value = '';
+    document.getElementById('f-max').value = '';
+    document.getElementById('f-stock').checked = false;
+    document.getElementById('f-deals').checked = false;
+    [].slice.call(document.querySelectorAll('[data-cat],[data-brand]')).forEach(function (i) { i.checked = false; });
+    readForm(); render();
+  }
+
+  document.addEventListener('click', function (e) {
+    var pg = e.target.closest('[data-page]');
+    if (pg && !pg.disabled) {
+      state.page = parseInt(pg.getAttribute('data-page'), 10); render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (e.target.id === 'empty-clear') { clearAll(); return; }
+    var rmCat = e.target.closest('[data-rm-cat]');
+    if (rmCat) {
+      state.cats = state.cats.filter(function (c) { return c !== rmCat.getAttribute('data-rm-cat'); });
+      [].slice.call(document.querySelectorAll('[data-cat]')).forEach(function (i) { i.checked = state.cats.indexOf(i.getAttribute('data-cat')) > -1; });
+      render(); return;
+    }
+    var rmBrand = e.target.closest('[data-rm-brand]');
+    if (rmBrand) {
+      state.brands = state.brands.filter(function (b) { return b !== rmBrand.getAttribute('data-rm-brand'); });
+      [].slice.call(document.querySelectorAll('[data-brand]')).forEach(function (i) { i.checked = state.brands.indexOf(i.getAttribute('data-brand')) > -1; });
+      render(); return;
+    }
+    var rm = e.target.closest('[data-rm]');
+    if (rm) {
+      var k = rm.getAttribute('data-rm');
+      if (k === 'min') { state.min = null; document.getElementById('f-min').value = ''; }
+      if (k === 'max') { state.max = null; document.getElementById('f-max').value = ''; }
+      if (k === 'stock') { state.stock = false; document.getElementById('f-stock').checked = false; }
+      if (k === 'deals') { state.deals = false; document.getElementById('f-deals').checked = false; }
+      if (k === 'q') { state.q = ''; document.getElementById('f-q').value = ''; }
+      render();
+    }
+  });
+
+  document.getElementById('f-q').value = state.q;
+  document.getElementById('f-min').value = state.min != null ? state.min : '';
+  document.getElementById('f-max').value = state.max != null ? state.max : '';
+  document.getElementById('f-stock').checked = state.stock;
+  document.getElementById('f-deals').checked = state.deals;
+  render();
+})();
+</script>
+</body>
+</html>

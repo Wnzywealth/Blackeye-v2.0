@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create Your Account | NPN Dev</title>
+<meta name="description" content="Create an NPN Dev account to track orders, save addresses and keep a wishlist of phones, laptops and accessories.">
+<link rel="canonical" href="signup.html">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="signup">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="auth-wrap">
+    <div class="auth-side">
+      <a class="logo" href="index.html" style="color:#fff;margin-bottom:26px"><span class="logo-mark" style="background:#FF5C39">NPN</span><span>NPN Dev<small style="color:#FFB4A2">Phones &amp; laptops</small></span></a>
+      <span class="eyebrow eyebrow--light">Join NPN Dev</span>
+      <h2>Create your account in under a minute</h2>
+      <ul>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Order history with invoices and warranty documents.</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Saved addresses and one-tap reorder.</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Early access to deals before they go public.</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Verified-buyer reviews so you know the ratings are real.</span></li>
+      </ul>
+    </div>
+    <div class="auth-main">
+      <div class="auth-card">
+        <h1 style="font-size:1.9rem">Create account</h1>
+        <p class="muted">It takes a minute and your details stay with NPN Dev.</p>
+
+        <div class="notice notice--info" style="margin:18px 0">
+          <span><b>Accounts need the store database.</b> Real sign-ups store a securely hashed password in the store’s backend. Connect the project and this form creates the account for real — meanwhile you can continue as a guest and your orders, addresses and tracking still work on this device.</span>
+        </div>
+
+        <form id="signup-form" novalidate>
+          <div class="field-row">
+            <div class="field"><label for="su-first">First name</label><input class="input" id="su-first" autocomplete="given-name" required><span class="error-text">Enter your first name.</span></div>
+            <div class="field"><label for="su-last">Last name</label><input class="input" id="su-last" autocomplete="family-name" required><span class="error-text">Enter your last name.</span></div>
+          </div>
+          <div class="field"><label for="su-email">Email address</label><input class="input" id="su-email" type="email" autocomplete="email" required><span class="error-text">Enter a valid email address.</span></div>
+          <div class="field"><label for="su-phone">Mobile number <span class="muted">(optional)</span></label><input class="input" id="su-phone" autocomplete="tel" placeholder="For delivery updates"></div>
+          <div class="field"><label for="su-pass">Password</label><input class="input" id="su-pass" type="password" autocomplete="new-password" required><span class="error-text">Use at least 8 characters.</span>
+            <p class="hint">Mix letters, numbers and a symbol. Minimum 8 characters.</p></div>
+          <div class="field"><label for="su-pass2">Confirm password</label><input class="input" id="su-pass2" type="password" autocomplete="new-password" required><span class="error-text">The passwords do not match.</span></div>
+          <label class="check" style="margin-bottom:8px"><input type="checkbox" id="su-terms" required> I agree to the <a href="terms.html" style="text-decoration:underline">terms</a> and <a href="privacy.html" style="text-decoration:underline">privacy policy</a>.</label>
+          <label class="check" style="margin-bottom:18px"><input type="checkbox" id="su-news" checked> Email me deal alerts and restock notices.</label>
+          <div id="signup-msg"></div>
+          <button class="btn btn--accent btn--block btn--lg" type="submit">Create my account</button>
+        </form>
+
+        <div class="divider">or</div>
+        <button class="btn btn--ghost btn--block" id="guest-btn" type="button">Continue as guest instead</button>
+        <p class="small muted center" style="margin-top:16px">Already have an account? <a href="login.html" style="text-decoration:underline;color:#0A1733;font-weight:600">Log in</a></p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI;
+
+  function startGuest(name, email, phone, marketing) {
+    N.saveProfile({ name: name, email: email, phone: phone, marketing: marketing });
+    N.setSession({ name: name, email: email, guest: true });
+    U.toast('Guest session started for ' + email, 'ok');
+    setTimeout(function () { location.href = 'profile.html'; }, 500);
+  }
+
+  document.getElementById('signup-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var first = document.getElementById('su-first').value.trim();
+    var last = document.getElementById('su-last').value.trim();
+    var email = document.getElementById('su-email').value.trim();
+    var phone = document.getElementById('su-phone').value.trim();
+    var p1 = document.getElementById('su-pass').value;
+    var p2 = document.getElementById('su-pass2').value;
+    var ok = true;
+    function chk(id, bad) { document.getElementById(id).parentElement.classList.toggle('has-error', bad); return !bad; }
+    ok = chk('su-first', !first);
+    ok = chk('su-last', !last) && ok;
+    ok = chk('su-email', !(email.indexOf('@') > 0 && email.indexOf('.') > 0)) && ok;
+    ok = chk('su-pass', p1.length < 8) && ok;
+    ok = chk('su-pass2', p1 !== p2 || !p2) && ok;
+    var terms = document.getElementById('su-terms').checked;
+    var msg = document.getElementById('signup-msg');
+    if (!terms) {
+      msg.innerHTML = '<div class="notice notice--warn" style="margin-bottom:14px"><span>Please accept the terms to create an account.</span></div>';
+      return;
+    }
+    if (!ok) {
+      msg.innerHTML = '<div class="notice notice--warn" style="margin-bottom:14px"><span>Please correct the highlighted fields.</span></div>';
+      return;
+    }
+    msg.innerHTML = '<div class="notice notice--info" style="margin-bottom:14px"><span>Your details are ready. Storing the account and hashing the password is the backend’s job — connect the project and this exact form will create the real login. Meanwhile, continue as a guest and everything you order stays linked to <b>' + N.escapeHtml(email) + '</b>.</span></div>' +
+      '<button class="btn btn--accent btn--block" id="guest-from-signup" type="button" style="margin-bottom:14px">Continue as guest</button>';
+    document.getElementById('guest-from-signup').addEventListener('click', function () {
+      startGuest(first + ' ' + last, email, phone, document.getElementById('su-news').checked);
+    });
+  });
+
+  document.getElementById('guest-btn').addEventListener('click', function () {
+    var email = document.getElementById('su-email').value.trim() || prompt('Which email should we use for your guest session?', 'you@example.com');
+    if (!email) return;
+    startGuest(document.getElementById('su-first').value.trim() || 'Guest', email.trim(), '', true);
+  });
+})();
+</script>
+</body>
+</html>

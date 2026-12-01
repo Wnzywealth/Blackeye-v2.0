@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Cart | NPN Dev</title>
+<meta name="description" content="Review the phones, laptops and accessories in your NPN Dev cart, apply a coupon code and continue to secure checkout.">
+<link rel="canonical" href="cart.html">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="cart">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="container">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span>Cart</span></nav>
+    <div class="section-head" style="margin-top:22px">
+      <div><span class="eyebrow">Step 1 of 3</span><h1 style="font-size:clamp(1.8rem,3vw,2.5rem)">Your cart</h1>
+      <p class="lead">Quantities are checked against live stock. Nothing is reserved until you check out.</p></div>
+      <a class="link-arrow" href="shop.html">Continue shopping →</a>
+    </div>
+
+    <div class="cart-layout" id="cart-layout"></div>
+
+    <section class="section">
+      <div class="section-head"><div><span class="eyebrow">Frequently bought together</span><h2>Add-ons our customers pair with this</h2></div></div>
+      <div class="grid grid--4" id="upsell-grid"></div>
+    </section>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI;
+  var applied = N.read('npn.coupon', '');
+
+  function totals() {
+    var lines = N.cartDetailed();
+    var subtotal = N.cartSubtotal();
+    var coupon = applied ? N.findCoupon(applied) : null;
+    var discount = 0, freeShip = false;
+    if (coupon && !N.couponError(coupon, subtotal)) {
+      if (coupon.type === 'percent') discount = subtotal * (coupon.value / 100);
+      if (coupon.type === 'fixed') discount = Math.min(subtotal, coupon.value);
+      if (coupon.type === 'shipping') freeShip = true;
+    }
+    var s = N.settings();
+    var ship = freeShip || subtotal >= s.freeShippingOver ? 0 : 9.9;
+    var taxable = Math.max(0, subtotal - discount);
+    var tax = taxable * s.taxRate;
+    return { lines: lines, subtotal: subtotal, coupon: coupon, discount: discount, ship: ship, tax: tax, total: taxable + ship + tax };
+  }
+
+  function render() {
+    var t = totals();
+    var s = N.settings();
+
+    if (!t.lines.length) {
+      document.getElementById('cart-layout').innerHTML =
+        '<div class="empty" style="grid-column:1/-1"><h3>Your cart is empty</h3>' +
+        '<p>Browse phones, laptops and accessories, then add the ones you want to compare.</p>' +
+        '<div class="btn-row" style="justify-content:center"><a class="btn btn--accent" href="shop.html">Shop all products</a>' +
+        '<a class="btn btn--ghost" href="wishlist.html">View wishlist</a></div></div>';
+      return;
+    }
+
+    var toFree = s.freeShippingOver - t.subtotal;
+
+    document.getElementById('cart-layout').innerHTML =
+      '<div><div class="panel">' +
+      t.lines.map(function (l) {
+        var st = N.stockState(l.product);
+        return '<div class="cart-line">' +
+          '<img src="' + l.product.images[0] + '" alt="' + N.escapeHtml(l.product.name) + '">' +
+          '<div><a href="product.html?id=' + l.id + '" style="font-weight:600;color:#0E1729">' + N.escapeHtml(l.product.name) + '</a>' +
+          '<div class="small muted">' + N.escapeHtml(N.variantLabel(l.product, l.variants)) + ' · ' + N.escapeHtml(l.product.brand) + '</div>' +
+          '<div class="small ' + (st.cls === 'out' ? '' : 'muted') + '" style="margin-top:6px">' + st.label + '</div>' +
+          '<div style="display:flex;gap:14px;align-items:center;margin-top:10px;flex-wrap:wrap">' +
+          '<div class="qty"><button data-cq="-1" data-key="' + l.key + '" aria-label="Decrease quantity">−</button>' +
+          '<input value="' + l.qty + '" readonly aria-label="Quantity for ' + N.escapeHtml(l.product.name) + '">' +
+          '<button data-cq="1" data-key="' + l.key + '" aria-label="Increase quantity">+</button></div>' +
+          '<button class="link-arrow" style="border:0;background:none;cursor:pointer;padding:0" data-cr="' + l.key + '">Remove</button>' +
+          '<button class="link-arrow" style="border:0;background:none;cursor:pointer;padding:0" data-cw="' + l.id + '">Move to wishlist</button>' +
+          '</div></div>' +
+          '<div style="text-align:right"><div style="font-weight:800;color:#0E1729">' + N.money(l.line) + '</div>' +
+          '<div class="small muted">' + N.money(l.unit) + ' each</div></div></div>';
+      }).join('') + '</div>' +
+
+      '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Have a coupon?</h3></div>' +
+      '<div class="coupon-row"><label class="sr-only" for="coupon">Coupon code</label>' +
+      '<input class="input" id="coupon" placeholder="Enter code" value="' + N.escapeHtml(applied) + '">' +
+      '<button class="btn" id="apply">Apply</button></div>' +
+      '<div id="coupon-msg"></div>' +
+      '<p class="small muted">Try <b>NPN10</b> (10% off), <b>WELCOME25</b> ($25 off over $500), <b>FREESHIP</b> or <b>TECH5</b>.</p></div>' +
+      '</div>' +
+
+      '<div><div class="panel panel--sticky"><h3>Order summary</h3>' +
+      (toFree > 0 ? '<p class="small muted" style="margin-top:10px">Add ' + N.money(toFree) + ' more for free standard delivery.</p>' :
+        '<p class="small" style="color:#0E9F6E;font-weight:600;margin-top:10px">Free standard delivery unlocked.</p>') +
+      '<div class="progress"><i style="width:' + Math.min(100, Math.round((t.subtotal / s.freeShippingOver) * 100)) + '%"></i></div>' +
+      '<div class="summary-row"><span>Subtotal (' + N.cartCount() + ' items)</span><span>' + N.money(t.subtotal) + '</span></div>' +
+      (t.discount ? '<div class="summary-row" style="color:#0E9F6E"><span>Coupon ' + N.escapeHtml(t.coupon.code) + '</span><span>−' + N.money(t.discount) + '</span></div>' : '') +
+      '<div class="summary-row"><span>Shipping (standard)</span><span>' + (t.ship ? N.money(t.ship) : 'Free') + '</span></div>' +
+      '<div class="summary-row"><span>Estimated tax</span><span>' + N.money(t.tax) + '</span></div>' +
+      '<div class="summary-row total"><span>Total</span><span>' + N.money(t.total) + '</span></div>' +
+      '<a class="btn btn--accent btn--block btn--lg" href="checkout.html" style="margin-top:16px">Proceed to checkout</a>' +
+      '<p class="small muted center" style="margin:12px 0 0">Secure 3-D Secure payment · stock reserved at checkout</p>' +
+      '<div class="pay-logos" style="margin-top:14px;justify-content:center;color:#7C89A0"><span style="border-color:#E4E9F2">VISA</span><span style="border-color:#E4E9F2">Mastercard</span><span style="border-color:#E4E9F2">AMEX</span><span style="border-color:#E4E9F2">Apple Pay</span></div>' +
+      '</div></div>';
+
+    bind();
+  }
+
+  function bind() {
+    document.querySelectorAll('[data-cq]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var key = b.getAttribute('data-key');
+        var it = N.cart().filter(function (x) { return x.key === key; })[0];
+        if (!it) return;
+        var next = it.qty + parseInt(b.getAttribute('data-cq'), 10);
+        if (next < 1) { N.cartRemove(key); U.toast('Item removed from cart.'); }
+        else N.cartSetQty(key, next);
+        U.refreshCounts(); render();
+      });
+    });
+    document.querySelectorAll('[data-cr]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        N.cartRemove(b.getAttribute('data-cr')); U.refreshCounts(); render(); U.toast('Item removed from cart.');
+      });
+    });
+    document.querySelectorAll('[data-cw]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-cw');
+        if (!N.wishlistHas(id)) N.wishlistToggle(id);
+        N.cartRemove(N.cart().filter(function (x) { return x.id === id; })[0].key);
+        U.refreshCounts(); render(); U.toast('Moved to your wishlist.');
+      });
+    });
+    var apply = document.getElementById('apply');
+    if (apply) apply.addEventListener('click', function () {
+      var code = document.getElementById('coupon').value.trim();
+      var msg = document.getElementById('coupon-msg');
+      if (!code) { N.write('npn.coupon', ''); applied = ''; msg.innerHTML = ''; render(); return; }
+      var coupon = N.findCoupon(code);
+      var err = N.couponError(coupon, N.cartSubtotal());
+      if (err) {
+        applied = ''; N.write('npn.coupon', '');
+        msg.innerHTML = '<div class="notice notice--warn" style="margin-bottom:12px"><span>' + N.escapeHtml(err) + '</span></div>';
+        render();
+        return;
+      }
+      applied = coupon.code;
+      N.write('npn.coupon', applied);
+      U.toast('Coupon ' + coupon.code + ' applied.', 'ok');
+      render();
+    });
+  }
+
+  var upsell = N.products().filter(function (p) { return p.category === 'accessories' && p.stock > 0; }).slice(0, 4);
+  document.getElementById('upsell-grid').innerHTML = upsell.map(U.productCard).join('');
+
+  document.addEventListener('npn:cart', render);
+  render();
+  U.reveal();
+})();
+</script>
+</body>
+</html>

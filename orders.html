@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Orders | NPN Dev</title>
+<meta name="description" content="Your NPN Dev order history: status, tracking numbers, invoices and one-tap reorder.">
+<link rel="canonical" href="orders.html">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="orders">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="container">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><a href="profile.html">Profile</a><span>Orders</span></nav>
+    <div class="section-head" style="margin-top:22px">
+      <div><span class="eyebrow">Order history</span><h1 style="font-size:clamp(1.8rem,3vw,2.5rem)">Your orders</h1>
+      <p class="lead">Invoices, tracking and reorders — everything tied to the email you order with.</p></div>
+      <a class="btn btn--ghost" href="tracking.html">Track an order</a>
+    </div>
+    <div class="account-layout">
+      <aside class="side-nav" id="side-nav"></aside>
+      <div>
+        <div class="toolbar">
+          <label class="sr-only" for="o-search">Search orders</label>
+          <input class="input" id="o-search" placeholder="Search order number or product" style="max-width:280px">
+          <label class="sr-only" for="o-status">Filter by status</label>
+          <select class="input" id="o-status" style="width:auto">
+            <option value="">All statuses</option><option>Processing</option><option>Shipped</option>
+            <option>Delivered</option><option>Cancelled</option><option>Refunded</option>
+          </select>
+          <div class="grow"></div>
+          <span class="small muted" id="o-count"></span>
+        </div>
+        <div id="orders-root"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI, I = NPNUI.ICON;
+  var sess = N.session();
+  var email = sess ? sess.email.toLowerCase() : '';
+
+  document.getElementById('side-nav').innerHTML =
+    '<a href="profile.html">' + I.user2 + 'Profile</a>' +
+    '<a href="orders.html" aria-current="page">' + I.box + 'Orders</a>' +
+    '<a href="tracking.html">' + I.truck + 'Order tracking</a>' +
+    '<a href="addresses.html">' + I.pin + 'Addresses</a>' +
+    '<a href="wishlist.html">' + I.heart + 'Wishlist</a>';
+
+  function statusClass(s) {
+    return s === 'Delivered' ? 'badge--success' : s === 'Shipped' ? 'badge--info' :
+      s === 'Processing' ? 'badge--warn' : s === 'Cancelled' ? 'badge--outline' : 'badge--danger';
+  }
+
+  function visible() {
+    var all = N.allOrders();
+    if (email) all = all.filter(function (o) { return o.email.toLowerCase() === email; });
+    var q = document.getElementById('o-search').value.trim().toLowerCase();
+    var st = document.getElementById('o-status').value;
+    if (st) all = all.filter(function (o) { return o.status === st; });
+    if (q) all = all.filter(function (o) {
+      return (o.number + ' ' + (o.items || []).map(function (i) { return i.name; }).join(' ')).toLowerCase().indexOf(q) > -1;
+    });
+    return all;
+  }
+
+  function render() {
+    var list = visible();
+    var root = document.getElementById('orders-root');
+    document.getElementById('o-count').textContent = list.length + ' order' + (list.length === 1 ? '' : 's');
+
+    if (!list.length) {
+      root.innerHTML = '<div class="empty"><h3>' + (email ? 'No orders for ' + N.escapeHtml(email) + ' yet' : 'No orders found') + '</h3>' +
+        '<p>' + (email ? 'Orders placed with this email appear here with their tracking details.' : 'Sign in or search by order number to find an order.') + '</p>' +
+        '<div class="btn-row" style="justify-content:center"><a class="btn btn--accent" href="shop.html">Start shopping</a>' +
+        '<a class="btn btn--ghost" href="tracking.html">Track with an order number</a></div></div>';
+      return;
+    }
+
+    root.innerHTML = list.map(function (o) {
+      return '<div class="panel" style="margin-bottom:18px"><div class="panel-head">' +
+        '<div><h3 style="margin:0">' + N.escapeHtml(o.number) + '</h3>' +
+        '<p class="small muted" style="margin:4px 0 0">Placed ' + new Date(o.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) +
+        ' · ' + N.escapeHtml(o.ship) + (o.tracking ? ' · tracking ' + N.escapeHtml(o.tracking) : '') + '</p></div>' +
+        '<div style="text-align:right"><span class="badge ' + statusClass(o.status) + '">' + N.escapeHtml(o.status) + '</span>' +
+        '<div style="font-weight:800;color:#0E1729;margin-top:6px">' + N.money(o.total) + '</div></div></div>' +
+        (o.items || []).map(function (it) {
+          return '<div style="display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)">' +
+            (it.image ? '<img src="' + it.image + '" alt="" style="width:58px;height:58px;border-radius:12px;object-fit:cover;background:var(--surface)">' : '') +
+            '<div style="flex:1"><div style="font-weight:600;color:#0E1729">' + N.escapeHtml(it.name) + '</div>' +
+            '<div class="small muted">Qty ' + it.qty + ' · ' + N.money(it.price) + ' each</div></div>' +
+            '<a class="btn btn--ghost btn--sm" href="product.html?id=' + it.id + '">Buy again</a></div>';
+        }).join('') +
+        '<div class="btn-row" style="margin-top:16px">' +
+        '<a class="btn btn--sm" href="tracking.html?order=' + encodeURIComponent(o.number) + '">Track this order</a>' +
+        '<a class="btn btn--ghost btn--sm" href="order-confirmation.html?order=' + encodeURIComponent(o.number) + '&email=' + encodeURIComponent(o.email) + '">Order details</a>' +
+        '<button class="btn btn--ghost btn--sm" data-invoice="' + o.number + '">Invoice</button>' +
+        '<button class="btn btn--ghost btn--sm" data-reorder="' + o.number + '">Reorder</button>' +
+        (o.status === 'Processing' ? '<button class="btn btn--ghost btn--sm" data-cancel="' + o.number + '">Request cancellation</button>' : '') +
+        '</div></div>';
+    }).join('');
+
+    root.querySelectorAll('[data-invoice]').forEach(function (b) {
+      b.addEventListener('click', function () { window.print(); });
+    });
+    root.querySelectorAll('[data-reorder]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var order = N.orderByNumber(b.getAttribute('data-reorder'));
+        var added = 0;
+        (order.items || []).forEach(function (it) {
+          var p = N.product(it.id);
+          if (p && p.stock > 0) {
+            var first = {};
+            Object.keys(p.variants || {}).forEach(function (g) { first[g] = p.variants[g][0]; });
+            N.cartAdd(p.id, first, it.qty);
+            added++;
+          }
+        });
+        U.refreshCounts(); U.renderDrawer(); U.openCart();
+        U.toast(added ? added + ' item(s) added to your cart.' : 'Those items are out of stock right now.', added ? 'ok' : 'warn');
+      });
+    });
+    root.querySelectorAll('[data-cancel]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        U.toast('Cancellation requested — support will confirm by email within 60 minutes.', 'ok');
+      });
+    });
+  }
+
+  document.getElementById('o-search').addEventListener('input', render);
+  document.getElementById('o-status').addEventListener('change', render);
+  render();
+})();
+</script>
+</body>
+</html>

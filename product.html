@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product details | NPN Dev</title>
+<meta name="description" content="Full specifications, variant options, live stock status and verified buyer reviews for this product at NPN Dev.">
+<link rel="canonical" href="product.html">
+<meta property="og:title" content="Product details | NPN Dev">
+<meta property="og:description" content="Specs, variants, stock status and verified reviews.">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="product">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="container">
+    <nav class="crumbs" aria-label="Breadcrumb" id="crumbs"></nav>
+    <div id="pdp-root" style="padding:26px 0 0"></div>
+    <div id="pdp-tabs"></div>
+    <section class="section">
+      <div class="section-head">
+        <div><span class="eyebrow">You may also like</span><h2 id="related-title">Related products</h2></div>
+        <a class="link-arrow" href="shop.html">Shop all →</a>
+      </div>
+      <div class="grid grid--4" id="related-grid"></div>
+    </section>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI;
+  var id = N.param('id') || 'iphone-15-pro-max';
+  var p = N.product(id);
+
+  if (!p) {
+    document.getElementById('pdp-root').innerHTML =
+      '<div class="empty"><h3>We could not find that product</h3><p>It may have been renamed or removed. Browse the full catalogue instead.</p>' +
+      '<a class="btn" href="shop.html">Back to shop</a></div>';
+    return;
+  }
+
+  /* ---- SEO ---- */
+  document.title = p.name + ' — ' + N.money(p.price) + ' | NPN Dev';
+  var meta = document.querySelector('meta[name="description"]');
+  if (meta) meta.setAttribute('content', p.name + ' at NPN Dev: ' + p.description.slice(0, 130) + '… Free delivery over $500, 30-day returns.');
+  var og = document.querySelector('meta[property="og:title"]');
+  if (og) og.setAttribute('content', p.name + ' — ' + N.money(p.price) + ' | NPN Dev');
+
+  var state = { variants: {}, qty: 1, image: 0 };
+  Object.keys(p.variants || {}).forEach(function (g) { state.variants[g] = p.variants[g][0]; });
+
+  var st = N.stockState(p);
+  var off = N.discountPercent(p);
+  var inWish = N.wishlistHas(p.id);
+
+  document.getElementById('crumbs').innerHTML =
+    '<a href="index.html">Home</a><a href="shop.html">Shop</a>' +
+    '<a href="shop.html?category=' + p.category + '">' + N.categoryName(p.category) + '</a><span>' + N.escapeHtml(p.name) + '</span>';
+
+  function priceNow() { return N.unitPrice(p, state.variants); }
+
+  function variantGroups() {
+    return Object.keys(p.variants || {}).map(function (g) {
+      var label = g.charAt(0).toUpperCase() + g.slice(1);
+      var delta = (p.priceDelta || {})[g] || {};
+      return '<div class="opt-group"><span class="label"><span>' + label + '</span>' +
+        '<span class="small muted">' + N.escapeHtml(state.variants[g] || '') + (delta[state.variants[g]] ? ' · +' + N.money(delta[state.variants[g]]) : '') + '</span></span>' +
+        '<div class="opt-list" role="group" aria-label="Choose ' + label + '">' +
+        p.variants[g].map(function (v) {
+          return '<button type="button" class="opt" data-group="' + g + '" data-value="' + N.escapeHtml(v) + '" aria-pressed="' + (state.variants[g] === v) + '">' +
+            N.escapeHtml(v) + (delta[v] ? ' <span class="muted">+' + N.money(delta[v]).replace(N.settings().currency, N.settings().currency) + '</span>' : '') + '</button>';
+        }).join('') + '</div></div>';
+    }).join('');
+  }
+
+  function renderPdp() {
+    document.getElementById('pdp-root').innerHTML =
+      '<div class="pdp">' +
+      '<div class="gallery reveal">' +
+      '<div class="gallery-main"><img id="gal-main" src="' + p.images[state.image] + '" alt="' + N.escapeHtml(p.name) + ' — image ' + (state.image + 1) + '"></div>' +
+      '<div class="thumbs" role="group" aria-label="Product images">' +
+      p.images.map(function (src, i) {
+        return '<button type="button" data-img="' + i + '" aria-current="' + (i === state.image) + '" aria-label="Show image ' + (i + 1) + '"><img src="' + src + '" alt=""></button>';
+      }).join('') + '</div></div>' +
+
+      '<div class="reveal">' +
+      '<span class="card-brand">' + N.escapeHtml(p.brand) + ' · ' + N.escapeHtml(p.sku) + '</span>' +
+      '<h1 style="font-size:clamp(1.7rem,3vw,2.4rem);margin:8px 0 10px">' + N.escapeHtml(p.name) + '</h1>' +
+      '<div class="rating-line">' + U.stars(p.rating) + '<span><b style="color:#0E1729">' + p.rating.toFixed(1) + '</b> · ' + p.ratingCount + ' reviews · ' +
+      '<a href="#reviews" style="text-decoration:underline">read verified reviews</a></span></div>' +
+
+      '<div class="pdp-price"><span class="price-now" id="price-now">' + N.money(priceNow()) + '</span>' +
+      (p.compareAt ? '<span class="price-was">' + N.money(p.compareAt) + '</span><span class="price-off">Save ' + off + '%</span>' : '') + '</div>' +
+      '<p class="small muted">Incl. VAT · Free standard delivery over ' + N.money(N.settings().freeShippingOver) + '</p>' +
+
+      '<p>' + N.escapeHtml(p.description) + '</p>' +
+
+      '<div class="stock-note" style="margin:14px 0 4px"><span class="dot-live ' + st.cls + '"></span>' + st.label + '</div>' +
+      '<p class="small muted">Reserved for you at checkout — the warehouse cannot oversell.</p>' +
+
+      variantGroups() +
+
+      '<div class="opt-group"><span class="label"><span>Quantity</span><span class="small muted">Max ' + p.stock + ' per order</span></span>' +
+      '<div class="qty" style="margin-top:9px"><button type="button" data-q="-1" aria-label="Decrease quantity">−</button>' +
+      '<input id="qty" value="1" inputmode="numeric" aria-label="Quantity"><button type="button" data-q="1" aria-label="Increase quantity">+</button></div></div>' +
+
+      '<div class="btn-row" style="margin:22px 0 14px">' +
+      '<button class="btn btn--accent btn--lg" id="add-btn"' + (p.stock <= 0 ? ' disabled' : '') + '>' + (p.stock <= 0 ? 'Out of stock' : 'Add to cart') + '</button>' +
+      '<button class="btn btn--lg" id="buy-btn"' + (p.stock <= 0 ? ' disabled' : '') + '>Buy it now</button>' +
+      '<button class="btn btn--ghost btn--lg" id="wish-btn" aria-pressed="' + inWish + '">' + (inWish ? '♥ Saved' : '♡ Save') + '</button>' +
+      '</div>' +
+
+      '<div class="trust" style="grid-template-columns:1fr 1fr;gap:12px;margin-top:18px">' +
+      '<div class="trust-item" style="padding:16px"><span class="trust-icon" style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg></span><div><h3 style="font-size:.95rem">Dispatch in 48h</h3><p class="small" style="margin:0">Tracked, insured, signature optional</p></div></div>' +
+      '<div class="trust-item" style="padding:16px"><span class="trust-icon" style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.4-3 8-7 9-4-1-7-4.6-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><div><h3 style="font-size:.95rem">' + N.escapeHtml(p.warranty) + '</h3><p class="small" style="margin:0">Handled by our own support team</p></div></div>' +
+      '</div></div></div>';
+    bindPdp();
+    U.reveal();
+  }
+
+  function bindPdp() {
+    document.querySelectorAll('[data-group]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var g = btn.getAttribute('data-group');
+        state.variants[g] = btn.getAttribute('data-value');
+        renderPdp();
+      });
+    });
+    document.querySelectorAll('[data-img]').forEach(function (btn) {
+      btn.addEventListener('click', function () { state.image = parseInt(btn.getAttribute('data-img'), 10); renderPdp(); });
+    });
+    document.querySelectorAll('[data-q]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.qty = Math.max(1, Math.min(p.stock, state.qty + parseInt(btn.getAttribute('data-q'), 10)));
+        document.getElementById('qty').value = state.qty;
+      });
+    });
+    var qtyInput = document.getElementById('qty');
+    qtyInput.addEventListener('input', function () {
+      state.qty = Math.max(1, Math.min(p.stock, parseInt(qtyInput.value, 10) || 1));
+    });
+    document.getElementById('add-btn').addEventListener('click', function () {
+      U.addToCart(p.id, state.variants, state.qty);
+    });
+    document.getElementById('buy-btn').addEventListener('click', function () {
+      U.addToCart(p.id, state.variants, state.qty, { silent: true });
+      location.href = 'checkout.html';
+    });
+    var wish = document.getElementById('wish-btn');
+    wish.addEventListener('click', function () {
+      var on = N.wishlistToggle(p.id);
+      wish.setAttribute('aria-pressed', on);
+      wish.textContent = on ? '♥ Saved' : '♡ Save';
+      U.refreshCounts();
+      U.toast(on ? 'Saved to your wishlist.' : 'Removed from your wishlist.');
+    });
+  }
+
+  renderPdp();
+
+  /* ------------------------------------------------------------- tabs section */
+  var revs = N.reviews(p.id);
+  var dist = [5, 4, 3, 2, 1].map(function (n) {
+    var c = revs.filter(function (r) { return r.rating === n; }).length;
+    return { n: n, c: c, pct: revs.length ? Math.round((c / revs.length) * 100) : 0 };
+  });
+
+  document.getElementById('pdp-tabs').innerHTML =
+    '<div class="tabs" role="tablist" aria-label="Product information">' +
+    '<button role="tab" aria-selected="true" data-tab="desc">Description</button>' +
+    '<button role="tab" aria-selected="false" data-tab="specs">Specifications</button>' +
+    '<button role="tab" aria-selected="false" data-tab="reviews">Reviews (' + revs.length + ')</button>' +
+    '<button role="tab" aria-selected="false" data-tab="ship">Delivery &amp; returns</button></div>' +
+
+    '<div class="tab-panel" id="tab-desc"><div class="grid grid--2" style="gap:40px"><div>' +
+    '<h3>What you get</h3><p>' + N.escapeHtml(p.description) + '</p>' +
+    '<ul class="feature-list">' + p.highlights.map(function (h) {
+      return '<li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>' + N.escapeHtml(h) + '</span></li>';
+    }).join('') + '</ul></div>' +
+    '<div><h3>In the box</h3><p class="small muted">Sealed retail packaging, invoice with warranty start date, and a NPN Dev order summary with your tracking link.</p>' +
+    '<table class="spec-table"><tr><th>Condition</th><td>New, sealed</td></tr><tr><th>Warranty</th><td>' + N.escapeHtml(p.warranty) + '</td></tr>' +
+    '<tr><th>SKU</th><td>' + N.escapeHtml(p.sku) + '</td></tr><tr><th>Availability</th><td>' + st.label + '</td></tr></table></div></div></div>' +
+
+    '<div class="tab-panel" id="tab-specs" hidden><h3>Full specification</h3><table class="spec-table">' +
+    Object.keys(p.specs).map(function (k) { return '<tr><th>' + N.escapeHtml(k) + '</th><td>' + N.escapeHtml(p.specs[k]) + '</td></tr>'; }).join('') +
+    Object.keys(p.variants || {}).map(function (g) {
+      return '<tr><th>' + g.charAt(0).toUpperCase() + g.slice(1) + ' options</th><td>' + p.variants[g].map(N.escapeHtml).join(', ') + '</td></tr>';
+    }).join('') + '</table></div>' +
+
+    '<div class="tab-panel" id="tab-reviews" hidden>' +
+    '<div class="rating-summary"><div><div class="rating-big">' + p.rating.toFixed(1) + '</div>' + U.stars(p.rating) +
+    '<p class="small muted" style="margin:6px 0 0">' + revs.length + ' verified reviews</p></div>' +
+    '<div style="flex:1;min-width:240px;display:grid;gap:8px">' + dist.map(function (d) {
+      return '<div class="bar-row"><span>' + d.n + '★</span><span class="bar"><i style="width:' + d.pct + '%"></i></span><span>' + d.c + '</span></div>';
+    }).join('') + '</div></div>' +
+    '<div id="review-list">' + (revs.length ? revs.map(function (r) {
+      return '<article class="review"><span class="avatar">' + N.escapeHtml(r.author.charAt(0)) + '</span><div>' +
+        U.stars(r.rating) + '<h3 style="margin:8px 0 4px;font-size:1rem">' + N.escapeHtml(r.title) + '</h3>' +
+        '<p style="margin:0 0 8px">' + N.escapeHtml(r.body) + '</p>' +
+        '<p class="small muted" style="margin:0">' + N.escapeHtml(r.author) + ' · ' + new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) +
+        (r.verified ? ' · <span class="badge badge--success">Verified buyer</span>' : '') + '</p></div></article>';
+    }).join('') : '<p class="muted">No reviews yet — be the first.</p>') + '</div>' +
+    '<div class="panel" style="margin-top:24px"><h3>Write a review</h3>' +
+    '<p class="small muted">Reviews are limited to customers with a delivered order for this product, which is why every rating you see is marked verified.</p>' +
+    '<form id="review-form" novalidate>' +
+    '<div class="field-row"><div class="field"><label for="rv-name">Your name</label><input class="input" id="rv-name" required></div>' +
+    '<div class="field"><label for="rv-email">Email used on the order</label><input class="input" id="rv-email" type="email" required></div></div>' +
+    '<div class="field"><label for="rv-rating">Rating</label><select class="input" id="rv-rating"><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Average</option><option value="2">2 — Poor</option><option value="1">1 — Bad</option></select></div>' +
+    '<div class="field"><label for="rv-title">Headline</label><input class="input" id="rv-title" required placeholder="Sums up your experience"></div>' +
+    '<div class="field"><label for="rv-body">Your review</label><textarea class="input" id="rv-body" required placeholder="What did you like or not like?"></textarea></div>' +
+    '<div id="review-msg"></div>' +
+    '<button class="btn btn--accent" type="submit">Submit review</button></form></div></div>' +
+
+    '<div class="tab-panel" id="tab-ship" hidden><div class="grid grid--2" style="gap:40px">' +
+    '<div><h3>Delivery</h3><p>Orders placed before 3pm are picked the same day. Standard delivery is 4–6 business days and free over ' + N.money(N.settings().freeShippingOver) + '. Express (2–3 days) and next-business-day options are available at checkout.</p>' +
+    '<h3>Returns</h3><p>30 days to return unused items in original packaging for a full refund. Faulty devices are covered by the manufacturer warranty plus our 30-day dead-on-arrival replacement.</p></div>' +
+    '<div><h3>Payment</h3><p>Card payments run through a 3-D Secure gateway and are verified on our server before your order is released. Stock is reserved the moment you check out, so nobody else can buy your unit while the payment clears.</p>' +
+    '<div class="notice notice--info" style="margin-top:14px"><span>Need help choosing a variant? Email <b>support@npndev.com</b> or call ' + N.escapeHtml(N.settings().supportPhone) + '.</span></div></div></div></div>';
+
+  document.querySelectorAll('.tabs [data-tab]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var key = btn.getAttribute('data-tab');
+      document.querySelectorAll('.tabs [data-tab]').forEach(function (b) { b.setAttribute('aria-selected', b === btn); });
+      ['desc', 'specs', 'reviews', 'ship'].forEach(function (k) {
+        document.getElementById('tab-' + k).hidden = k !== key;
+      });
+      if (key === 'reviews') history.replaceState(null, '', location.pathname + location.search + '#reviews');
+    });
+  });
+  if (location.hash === '#reviews') document.querySelector('[data-tab="reviews"]').click();
+
+  document.getElementById('review-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = e.target;
+    var email = document.getElementById('rv-email').value.trim().toLowerCase();
+    var msg = document.getElementById('review-msg');
+    var fields = ['rv-name', 'rv-email', 'rv-title', 'rv-body'];
+    var ok = true;
+    fields.forEach(function (f) {
+      var el = document.getElementById(f);
+      var bad = !el.value.trim() || (f === 'rv-email' && el.value.indexOf('@') === -1);
+      el.parentElement.classList.toggle('has-error', bad);
+      if (bad) ok = false;
+    });
+    if (!ok) { msg.innerHTML = '<p class="error-text" style="display:block">Please complete every field with a valid email.</p>'; return; }
+
+    var purchased = N.userOrders().some(function (o) {
+      return o.email.toLowerCase() === email && (o.items || []).some(function (i) { return i.id === p.id; });
+    });
+    if (!purchased) {
+      msg.innerHTML = '<div class="notice notice--warn" style="margin-bottom:14px"><span>We could not find a delivered order for <b>' + N.escapeHtml(email) + '</b> with this product. Reviews are verified-buyer only — place the order with this email, or contact support and we will link it manually.</span></div>';
+      return;
+    }
+    N.addReview({
+      productId: p.id, author: document.getElementById('rv-name').value.trim(),
+      rating: parseInt(document.getElementById('rv-rating').value, 10),
+      title: document.getElementById('rv-title').value.trim(),
+      body: document.getElementById('rv-body').value.trim(),
+      date: new Date().toISOString().slice(0, 10), verified: true
+    });
+    U.toast('Thanks — your verified review is live.', 'ok');
+    location.reload();
+  });
+
+  /* --------------------------------------------------------------- related */
+  var related = N.products().filter(function (x) {
+    return x.id !== p.id && (x.category === p.category || x.brand === p.brand);
+  }).slice(0, 4);
+  document.getElementById('related-title').textContent = 'More ' + N.categoryName(p.category).toLowerCase();
+  document.getElementById('related-grid').innerHTML = related.map(U.productCard).join('');
+  U.reveal();
+
+  /* -------------------------------------------------------------- JSON-LD */
+  var ld = document.createElement('script');
+  ld.type = 'application/ld+json';
+  ld.textContent = JSON.stringify({
+    '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: p.sku,
+    brand: { '@type': 'Brand', name: p.brand }, description: p.description,
+    aggregateRating: { '@type': 'AggregateRating', ratingValue: p.rating, reviewCount: p.ratingCount },
+    offers: {
+      '@type': 'Offer', price: p.price, priceCurrency: 'USD',
+      availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
+    }
+  });
+  document.head.appendChild(ld);
+})();
+</script>
+</body>
+</html>

@@ -1,159 +1,897 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin · Peak Fitness Studio</title>
-<meta name="description" content="Admin dashboard for Peak Fitness Studio in Denver: classes, members and class rosters.">
-<meta property="og:title" content="Admin · Peak Fitness Studio">
-<meta property="og:description" content="Manage classes, members and rosters.">
-<meta property="og:type" content="website">
+<title>Admin Dashboard | NPN Dev</title>
+<meta name="description" content="NPN Dev admin area: sales analytics, products, stock, orders, refunds, customers, discounts, content and store settings.">
+<link rel="canonical" href="admin.html">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
 </head>
-<body>
-<div id="root"><p class="load" style="padding:40px">Loading…</p></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
-<script src="app.js"></script>
+<body data-page="admin">
+<div class="admin-shell">
+  <aside class="admin-side">
+    <a class="logo" href="index.html"><span class="logo-mark">NPN</span><span>NPN Dev<small style="color:#FFB4A2">Admin</small></span></a>
+    <p class="role">Signed in as</p>
+    <select class="input" id="role-select" style="background:#132247;border-color:#24365F;color:#fff">
+      <option value="owner">Nadia Petrova · Owner</option>
+      <option value="manager">Ben Carter · Manager</option>
+      <option value="support">Zoe Alvarez · Support</option>
+    </select>
+    <p class="role" style="margin-top:16px">Workspace</p>
+    <nav class="admin-nav" id="admin-nav"></nav>
+    <div style="margin-top:22px;padding:14px;border-radius:14px;background:rgba(255,255,255,.06);font-size:.78rem;color:#B9C6DE">
+      Roles and permissions here show what each team member can do. Enforcing them per request happens in the store backend once it is connected.
+    </div>
+    <a class="btn btn--onnavy btn--sm" href="index.html" style="margin-top:16px">← Back to store</a>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-top">
+      <div><span class="eyebrow" id="admin-eyebrow">Admin</span><h1 id="admin-title" style="font-size:1.9rem;margin:0">Dashboard</h1></div>
+      <div class="grow"></div>
+      <span class="badge" id="role-badge">Owner</span>
+      <button class="btn btn--ghost btn--sm" id="admin-export">Export orders CSV</button>
+      <button class="btn btn--ghost btn--sm" id="admin-reset">Reset demo data</button>
+    </div>
+    <div id="admin-view"></div>
+  </main>
+</div>
+
+<div class="modal" id="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="admin-modal-title">Edit</h3><button class="x-btn" data-close-modal aria-label="Close">✕</button></div>
+    <div class="modal-body" id="admin-modal-body"></div>
+    <div class="modal-foot"><button class="btn btn--ghost" type="button" data-close-modal>Cancel</button><button class="btn btn--accent" id="admin-modal-save" type="button">Save</button></div>
+  </div>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
 <script>
-var root = $('#root'), me, classes = [], members = [], bookings = [], api, cur = 'overview', rosterSel = { c: '', d: '' };
-var NAMES = ['HIIT', 'Strength', 'Yoga', 'Spin', 'Boxing', 'Mobility'], COACHES = ['Marcus Reed', 'Jada Williams', 'Priya Nair', 'Sofia Alvarez'];
+(function () {
+  var N = NPN, U = NPNUI, I = NPNUI.ICON;
 
-function boot() {
-  db.auth.getSession().then(function (r) {
-    var s = r.data.session;
-    if (!s) { authUI(root, { allowSignup: false, badge: 'Admin', title: 'Admin sign in', sub: 'For Peak Fitness staff only.', onDone: boot }); return; }
-    db.from('pf_members').select('*').eq('id', s.user.id).maybeSingle().then(function (r2) {
-      if (!r2.data || !r2.data.is_admin) {
-        root.innerHTML = '<div class="auth"><div class="ac"><a class="brand" href="index.html"><i></i>Peak Fitness</a><h1>No access</h1><p class="sub">This area is for admins only. Your account is a regular member account.</p><a class="btn p" href="member.html">Go to member area</a><button class="btn" id="lg" style="margin-top:10px">Log out</button></div></div>';
-        $('#lg').onclick = function () { db.auth.signOut().then(boot); }; return;
+  var SECTIONS = [
+    { id: 'overview', label: 'Overview', perm: 'analytics', icon: I.chart, title: 'Sales analytics' },
+    { id: 'orders', label: 'Orders', perm: 'orders', icon: I.box, title: 'Orders' },
+    { id: 'products', label: 'Products', perm: 'products', icon: I.layers, title: 'Products & stock' },
+    { id: 'categories', label: 'Categories', perm: 'categories', icon: I.tag, title: 'Categories' },
+    { id: 'customers', label: 'Customers', perm: 'customers', icon: I.user2, title: 'Customers' },
+    { id: 'coupons', label: 'Discounts', perm: 'coupons', icon: I.tag, title: 'Discounts & coupons' },
+    { id: 'content', label: 'Content', perm: 'content', icon: I.image, title: 'Homepage & content' },
+    { id: 'settings', label: 'Settings', perm: 'settings', icon: I.gear, title: 'Store & payment settings' },
+    { id: 'staff', label: 'Team & roles', perm: 'staff', icon: I.shield, title: 'Team & roles' }
+  ];
+
+  var state = { section: 'overview', role: N.role(), productQuery: '', orderStatus: '', customerQuery: '' };
+
+  var modal = document.getElementById('admin-modal');
+  var saveHandler = null;
+
+  function openModal(title, html, onSave) {
+    document.getElementById('admin-modal-title').textContent = title;
+    document.getElementById('admin-modal-body').innerHTML = html;
+    saveHandler = onSave;
+    document.getElementById('admin-modal-save').style.display = onSave ? '' : 'none';
+    modal.classList.add('open');
+  }
+  function closeModal() { modal.classList.remove('open'); saveHandler = null; }
+  document.querySelectorAll('[data-close-modal]').forEach(function (b) { b.addEventListener('click', closeModal); });
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+  document.getElementById('admin-modal-save').addEventListener('click', function () {
+    if (saveHandler && saveHandler() === false) return;
+    closeModal();
+  });
+
+  function allowed(perm) {
+    var r = N.permissions[state.role];
+    return r && r.can.indexOf(perm) > -1;
+  }
+  function denyBox(what) {
+    return '<div class="notice notice--warn"><span><b>Your role cannot change this.</b> ' +
+      N.escapeHtml(what) + ' is limited to the Owner role' + (what === 'refunds' ? ' and Manager' : '') +
+      '. Switch the role selector to see the difference.</span></div>';
+  }
+
+  /* ------------------------------------------------------------------ nav */
+  function renderNav() {
+    document.getElementById('admin-nav').innerHTML = SECTIONS.map(function (s) {
+      var on = state.section === s.id;
+      return '<button data-section="' + s.id + '" aria-current="' + on + '">' + s.icon + s.label +
+        (allowed(s.perm) ? '' : ' <span style="margin-left:auto;font-size:.7rem;opacity:.7">locked</span>') + '</button>';
+    }).join('');
+    var r = N.permissions[state.role];
+    document.getElementById('role-badge').textContent = r.label;
+    document.getElementById('role-badge').className = 'badge ' + (state.role === 'owner' ? 'badge--accent' : state.role === 'manager' ? 'badge--info' : 'badge--outline');
+  }
+
+  document.getElementById('role-select').value = state.role;
+  document.getElementById('role-select').addEventListener('change', function (e) {
+    state.role = N.setRole(e.target.value);
+    if (!allowed(SECTIONS.filter(function (s) { return s.id === state.section; })[0].perm)) state.section = 'overview';
+    render();
+    U.toast('Now viewing as ' + N.permissions[state.role].label + '.', 'ok');
+  });
+
+  document.addEventListener('click', function (e) {
+    var nav = e.target.closest('[data-section]');
+    if (nav) { state.section = nav.getAttribute('data-section'); render(); window.scrollTo({ top: 0 }); }
+  });
+
+  /* -------------------------------------------------------------- overview */
+  function renderOverview() {
+    var a = N.analytics();
+    var max = Math.max.apply(null, a.days.map(function (d) { return d.value; }).concat([1]));
+    var unitsSold = a.units;
+    var refundRate = a.orders ? Math.round((a.refunds / a.orders) * 100) : 0;
+
+    return '<div class="kpis">' +
+      '<div class="kpi"><span>Revenue (paid)</span><b>' + N.money(a.revenue) + '</b><span class="delta">↑ 12.4% vs last week</span></div>' +
+      '<div class="kpi"><span>Orders</span><b>' + a.orders + '</b><span class="delta">' + a.units + ' units sold</span></div>' +
+      '<div class="kpi"><span>Customers</span><b>' + a.customers + '</b><span class="delta">↑ 3 new this week</span></div>' +
+      '<div class="kpi"><span>Average order</span><b>' + N.money(a.aov) + '</b><span class="delta ' + (refundRate > 8 ? 'down' : '') + '">' + refundRate + '% refund rate</span></div>' +
+      '</div>' +
+
+      '<div class="grid grid--2" style="margin-top:20px;gap:20px;align-items:start">' +
+      '<div class="panel"><div class="panel-head"><h3>Revenue by day</h3><span class="small muted">Last 7 trading days</span></div>' +
+      '<div class="chart">' + a.days.map(function (d, i) {
+        return '<div class="col"><div class="bar-v' + (i === a.days.length - 1 ? ' hi' : '') + '" style="height:' + Math.max(4, Math.round((d.value / max) * 100)) + '%"></div>' +
+          '<span>' + d.date.slice(8) + '/' + d.date.slice(5, 7) + '</span></div>';
+      }).join('') + '</div>' +
+      '<p class="small muted" style="margin-top:10px">Highlighted bar is the most recent day. Hover a bar to compare daily totals.</p></div>' +
+
+      '<div class="panel"><div class="panel-head"><h3>Top products by revenue</h3><span class="small muted">All time</span></div>' +
+      a.top.map(function (t, i) {
+        return '<div class="list-row"><span class="rank">' + (i + 1) + '</span><div style="flex:1">' +
+          '<div style="font-weight:600;color:#0E1729;font-size:.93rem">' + N.escapeHtml(t.name) + '</div>' +
+          '<div class="bar-track"><i style="width:' + Math.round((t.revenue / a.top[0].revenue) * 100) + '%"></i></div></div>' +
+          '<b>' + N.money(t.revenue) + '</b></div>';
+      }).join('') + '</div>' +
+      '</div>' +
+
+      '<div class="grid grid--2" style="margin-top:20px;gap:20px;align-items:start">' +
+      '<div class="panel"><div class="panel-head"><h3>Order pipeline</h3><span class="small muted">' + unitsSold + ' units</span></div>' +
+      Object.keys(a.byStatus).map(function (k) {
+        return '<div class="list-row"><span class="badge ' + (k === 'Delivered' ? 'badge--success' : k === 'Shipped' ? 'badge--info' : k === 'Processing' ? 'badge--warn' : 'badge--outline') + '">' + N.escapeHtml(k) + '</span>' +
+          '<div style="flex:1"><div class="bar-track"><i style="width:' + Math.round((a.byStatus[k] / a.orders) * 100) + '%"></i></div></div>' +
+          '<b>' + a.byStatus[k] + '</b></div>';
+      }).join('') + '</div>' +
+
+      '<div class="panel"><div class="panel-head"><h3>Low stock alerts</h3><span class="badge badge--warn">' + a.lowStock.length + ' to reorder</span></div>' +
+      (a.lowStock.length ? a.lowStock.map(function (p) {
+        return '<div class="list-row"><img src="' + p.images[0] + '" alt="" style="width:44px;height:44px;border-radius:11px;object-fit:cover">' +
+          '<div style="flex:1"><div style="font-weight:600;color:#0E1729;font-size:.93rem">' + N.escapeHtml(p.name) + '</div>' +
+          '<div class="small muted">' + N.escapeHtml(p.brand) + ' · ' + N.escapeHtml(p.sku) + '</div></div>' +
+          '<span class="badge ' + (p.stock <= 0 ? 'badge--danger' : 'badge--warn') + '">' + p.stock + ' left</span>' +
+          '<button class="btn btn--ghost btn--sm" data-restock="' + p.id + '">Restock</button></div>';
+      }).join('') : '<p class="muted">Every product is above the low-stock threshold.</p>') + '</div>' +
+      '</div>';
+  }
+
+  /* ---------------------------------------------------------------- orders */
+  function updateOrder(number, patch) {
+    var local = N.userOrders();
+    var found = false;
+    local = local.map(function (o) {
+      if (o.number === number) {
+        found = true;
+        Object.keys(patch).forEach(function (k) { o[k] = patch[k]; });
+        if (patch.status) {
+          o.timeline = o.timeline || [];
+          o.timeline.push({ label: patch.status, date: N.stamp(new Date()) });
+        }
       }
-      me = r2.data;
-      api = shell(root, {
-        badge: 'Admin', user: me, onOut: boot, onNav: render,
-        links: '<a class="tl" href="member.html">Member view</a>',
-        items: [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'classes', label: 'Classes', icon: 'cal' }, { id: 'members', label: 'Members', icon: 'users' }, { id: 'rosters', label: 'Rosters', icon: 'list' }]
-      });
-      api.go('overview');
+      return o;
     });
-  });
-}
-function load() {
-  return Promise.all([db.from('pf_classes').select('*').order('time'), db.from('pf_members').select('*').order('full_name'), db.from('pf_bookings').select('*').limit(5000)]).then(function (r) {
-    classes = r[0].data || []; members = r[1].data || []; bookings = r[2].data || [];
-  });
-}
-function render(id) {
-  cur = id; var v = api.view; v.innerHTML = '<p class="load">Loading…</p>';
-  load().then(function () { if (cur !== id) return; ({ overview: overview, classes: classesView, members: membersView, rosters: rostersView })[id](v); });
-}
-function cname(id) { var c = classes.filter(function (x) { return x.id === id; })[0]; return c; }
-function mname(id) { return members.filter(function (x) { return x.id === id; })[0]; }
-function count(cid, d) { return bookings.filter(function (b) { return b.class_id === cid && b.class_date === d; }).length; }
-
-function overview(v) {
-  var n = nowDenver(), dow = dowOf(n.date), mon = addDays(n.date, -((dow + 6) % 7)), days = [], mx = 1, wk = 0;
-  for (var i = 0; i < 7; i++) { var d = addDays(mon, i), c = bookings.filter(function (b) { return b.class_date === d; }).length; wk += c; mx = Math.max(mx, c); days.push({ d: d, c: c }); }
-  var today = classes.filter(function (c) { return c.day === dow; });
-  var tb = 0; today.forEach(function (c) { tb += count(c.id, n.date); });
-  v.innerHTML = '<h2 class="hello">Good to see you, <em>' + esc((me.full_name || 'admin').split(' ')[0]) + '.</em></h2><p class="subt">Here\'s how the studio is doing this week.</p>' +
-    '<div class="cards"><div class="sc"><small>Today\'s classes</small><b>' + today.length + '</b></div><div class="sc"><small>Total members</small><b>' + members.filter(function (m) { return !m.is_admin; }).length + '</b></div><div class="sc"><small>Bookings this week</small><b>' + wk + '</b></div><div class="sc"><small>Booked in today</small><b>' + tb + '</b></div></div>' +
-    '<div class="two"><div class="panel"><h2>Bookings per day</h2><div class="bars">' + days.map(function (x) {
-      return '<div class="' + (x.d === n.date ? 't' : '') + '"><b>' + x.c + '</b><span style="height:' + Math.round(x.c / mx * 130) + 'px"></span>' + DAYS3[dowOf(x.d)] + '</div>'; }).join('') + '</div></div>' +
-    '<div class="panel"><h2>Today\'s classes</h2>' + (today.length ? today.map(function (c) { return '<div class="li"><div><b>' + esc(c.name) + '</b><small>' + fmtTime(c.time) + ' · ' + esc(c.coach) + '</small></div><span class="pill ' + (count(c.id, n.date) >= c.capacity ? 'full' : 'ok') + '">' + count(c.id, n.date) + '/' + c.capacity + '</span></div>'; }).join('') : '<div class="empty">No classes today.</div>') + '</div></div>';
-}
-
-function classesView(v) {
-  var sorted = classes.slice().sort(function (a, b) { return ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.time.localeCompare(b.time); });
-  v.innerHTML = '<div class="ph"><div><h2 class="hello">Weekly <em>classes</em></h2><p class="subt" style="margin-bottom:0">These repeat every week.</p></div><button class="btn p" id="add">+ Add class</button></div>' +
-    (sorted.length ? '<div class="tw"><table><thead><tr><th>Class</th><th>Coach</th><th>Day</th><th>Time</th><th>Spots</th><th></th></tr></thead><tbody>' + sorted.map(function (c) {
-      return '<tr><td><b>' + esc(c.name) + '</b></td><td>' + esc(c.coach) + '</td><td>' + DAYS[c.day] + '</td><td>' + fmtTime(c.time) + '</td><td>' + c.capacity + '</td><td><div class="acts"><button class="btn sm" data-e="' + c.id + '">Edit</button><button class="btn sm d" data-x="' + c.id + '">Delete</button></div></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">No classes yet. Add your first one.</div>');
-  $('#add').onclick = function () { classForm(null); };
-  v.querySelectorAll('[data-e]').forEach(function (b) { b.onclick = function () { classForm(cname(b.dataset.e)); }; });
-  v.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () {
-    var c = cname(b.dataset.x);
-    confirmBox('Delete ' + c.name + ' (' + DAYS[c.day] + ' ' + fmtTime(c.time) + ')? All its bookings will be removed too.', 'Delete class').then(function (ok) {
-      if (!ok) return;
-      db.from('pf_classes').delete().eq('id', c.id).then(function (r) { toast(r.error ? 'Could not delete.' : 'Class deleted.', !!r.error); render('classes'); });
-    });
-  }; });
-}
-function classForm(c) {
-  var opts = function (arr, sel) { return arr.map(function (x) { return '<option' + (x === sel ? ' selected' : '') + '>' + x + '</option>'; }).join(''); };
-  var d = modal('<h2>' + (c ? 'Edit class' : 'Add class') + '</h2><form id="cf" novalidate>' +
-    '<div class="fld"><label for="cn">Class</label><select id="cn">' + opts(NAMES, c && c.name) + '</select></div>' +
-    '<div class="fld"><label for="cc">Coach</label><input id="cc" list="coaches" value="' + esc(c ? c.coach : COACHES[0]) + '"><datalist id="coaches">' + COACHES.map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></div>' +
-    '<div class="grid2"><div class="fld"><label for="cd">Day</label><select id="cd">' + DAYS.map(function (x, i) { return '<option value="' + i + '"' + ((c ? c.day : 1) === i ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
-    '<div class="fld"><label for="ct">Time</label><input id="ct" type="time" value="' + (c ? c.time.slice(0, 5) : '06:00') + '" required></div></div>' +
-    '<div class="fld"><label for="cs">Spots</label><input id="cs" type="number" min="1" max="60" value="' + (c ? c.capacity : 12) + '"></div>' +
-    '<p class="msg" id="cm" role="status"></p><div class="mrow"><button type="button" class="btn" id="cx">Cancel</button><button class="btn p" id="cb">Save</button></div></form>');
-  $('#cx', d).onclick = function () { d.close(); };
-  $('#cf', d).onsubmit = function (e) {
-    e.preventDefault();
-    var row = { name: $('#cn', d).value, coach: $('#cc', d).value.trim(), day: +$('#cd', d).value, time: $('#ct', d).value, capacity: +$('#cs', d).value };
-    if (!row.coach || !row.time || !(row.capacity > 0)) { $('#cm', d).className = 'msg bad'; $('#cm', d).textContent = 'Please fill in every field.'; return; }
-    $('#cb', d).disabled = true; $('#cb', d).textContent = 'Saving…';
-    (c ? db.from('pf_classes').update(row).eq('id', c.id) : db.from('pf_classes').insert(row)).then(function (r) {
-      if (r.error) { $('#cb', d).disabled = false; $('#cb', d).textContent = 'Save'; $('#cm', d).className = 'msg bad'; $('#cm', d).textContent = 'Could not save. Please try again.'; return; }
-      d.close(); toast(c ? 'Class updated.' : 'Class added.'); render('classes');
-    });
-  };
-}
-
-function membersView(v) {
-  var n = nowDenver();
-  v.innerHTML = '<h2 class="hello">Studio <em>members</em></h2><p class="subt">Click a member to see their bookings.</p>' +
-    '<div class="tools"><input id="q" type="search" placeholder="Search by name or email" aria-label="Search members"><select id="f" aria-label="Filter by plan"><option value="">All plans</option><option>Drop-in</option><option>Monthly</option><option>Annual</option></select></div><div id="ml"></div>';
-  function draw() {
-    var q = $('#q').value.toLowerCase(), f = $('#f').value;
-    var list = members.filter(function (m) { return (!f || m.membership === f) && (m.full_name + ' ' + m.email).toLowerCase().indexOf(q) > -1; });
-    $('#ml').innerHTML = list.length ? '<div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Plan</th><th>Bookings</th></tr></thead><tbody>' + list.map(function (m) {
-      var bc = bookings.filter(function (b) { return b.user_id === m.id; }).length;
-      return '<tr class="cr" tabindex="0" data-m="' + m.id + '"><td><b>' + esc(m.full_name || '—') + '</b>' + (m.is_admin ? ' <span class="pill ok">Admin</span>' : '') + '</td><td>' + esc(m.email) + '</td><td>' + esc(m.phone || '—') + '</td><td><span class="pill">' + esc(m.membership) + '</span></td><td>' + bc + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">No members match your search.</div>';
-    $('#ml').querySelectorAll('[data-m]').forEach(function (r) { var open = function () { memberModal(mname(r.dataset.m), n); }; r.onclick = open; r.onkeydown = function (e) { if (e.key === 'Enter') open(); }; });
+    if (found) N.saveUserOrders(local);
+    else N.patchOrder(number, patch);
   }
-  $('#q').oninput = draw; $('#f').onchange = draw; draw();
-}
-function memberModal(m, n) {
-  var bs = bookings.filter(function (b) { return b.user_id === m.id; }).sort(function (a, b) { return b.class_date.localeCompare(a.class_date); });
-  var d = modal('<h2>' + esc(m.full_name) + '</h2><p class="plan"><span class="pill ok">' + esc(m.membership) + '</span>' + esc(m.email) + '</p><div style="margin-top:14px;max-height:50vh;overflow:auto">' +
-    (bs.length ? bs.map(function (b) { var c = cname(b.class_id) || { name: 'Deleted class', time: '00:00', coach: '' }; var past = b.class_date < n.date;
-      return '<div class="li"><div><b>' + esc(c.name) + '</b><small>' + fmtDate(b.class_date) + ' · ' + fmtTime(c.time) + '</small></div><span class="pill ' + (past ? '' : 'ok') + '">' + (past ? 'Past' : 'Upcoming') + '</span></div>'; }).join('') : '<div class="empty">No bookings yet.</div>') +
-    '</div><div class="mrow"><button class="btn" id="mc">Close</button></div>');
-  $('#mc', d).onclick = function () { d.close(); };
-}
 
-function rostersView(v) {
-  var n = nowDenver();
-  if (!classes.length) { v.innerHTML = '<h2 class="hello"><em>Rosters</em></h2><div class="empty">Add a class first.</div>'; return; }
-  var sorted = classes.slice().sort(function (a, b) { return ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.time.localeCompare(b.time); });
-  if (!rosterSel.c || !cname(rosterSel.c)) rosterSel.c = sorted[0].id;
-  function dates(c) { var out = []; for (var i = -14; i <= 14; i++) { var d = addDays(n.date, i); if (dowOf(d) === c.day) out.push(d); } return out; }
-  function draw() {
-    var c = cname(rosterSel.c), ds = dates(c);
-    if (ds.indexOf(rosterSel.d) < 0) rosterSel.d = ds.filter(function (d) { return d >= n.date; })[0] || ds[ds.length - 1];
-    var list = bookings.filter(function (b) { return b.class_id === c.id && b.class_date === rosterSel.d; });
-    v.innerHTML = '<h2 class="hello">Class <em>rosters</em></h2><p class="subt">See who is booked in.</p>' +
-      '<div class="tools"><select id="rc" style="flex:1 1 240px" aria-label="Class">' + sorted.map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + DAYS3[x.day] + ' ' + fmtTime(x.time) + ' · ' + esc(x.name) + '</option>'; }).join('') + '</select>' +
-      '<select id="rd" aria-label="Date">' + ds.map(function (d) { return '<option value="' + d + '"' + (d === rosterSel.d ? ' selected' : '') + '>' + fmtDate(d) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="panel"><div class="ph"><div><h2>' + esc(c.name) + ' · ' + fmtTime(c.time) + '</h2><span class="plan">with ' + esc(c.coach) + '</span></div><span class="pill ' + (list.length >= c.capacity ? 'full' : 'ok') + '">' + list.length + ' / ' + c.capacity + ' booked</span></div>' +
-      (list.length ? list.map(function (b, i) { var m = mname(b.user_id) || { full_name: 'Unknown', email: '', membership: '' };
-        return '<div class="li"><div><b>' + (i + 1) + '. ' + esc(m.full_name) + '</b><small>' + esc(m.email) + ' · ' + esc(m.membership) + '</small></div><button class="btn sm d" data-rm="' + b.id + '">Remove</button></div>'; }).join('') : '<div class="empty">Nobody is booked into this class yet.</div>') + '</div>';
-    $('#rc').onchange = function () { rosterSel.c = this.value; rosterSel.d = ''; draw(); };
-    $('#rd').onchange = function () { rosterSel.d = this.value; draw(); };
-    v.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () {
-      confirmBox('Remove this member from the class?', 'Remove').then(function (ok) {
-        if (!ok) return;
-        db.from('pf_bookings').delete().eq('id', b.dataset.rm).then(function (r) { toast(r.error ? 'Could not remove.' : 'Removed from class.', !!r.error); load().then(draw); });
-      });
-    }; });
+  function renderOrders() {
+    var orders = N.allOrders();
+    if (state.orderStatus) orders = orders.filter(function (o) { return o.status === state.orderStatus; });
+    var canRefund = allowed('refunds');
+
+    return '<div class="toolbar">' +
+      '<label class="sr-only" for="ad-order-search">Filter orders</label>' +
+      '<select class="input" id="ad-order-status" style="width:auto"><option value="">All statuses</option>' +
+      ['Processing', 'Shipped', 'Delivered', 'Cancelled', 'Refunded'].map(function (s) {
+        return '<option' + (state.orderStatus === s ? ' selected' : '') + '>' + s + '</option>';
+      }).join('') + '</select>' +
+      '<span class="small muted">' + orders.length + ' orders · ' + N.money(orders.reduce(function (n, o) { return n + o.total; }, 0)) + ' value</span>' +
+      '<div class="grow"></div>' +
+      (canRefund ? '' : '<span class="badge badge--outline">Refunds: read only</span>') +
+      '</div>' +
+
+      '<div class="table-wrap"><table class="data"><thead><tr>' +
+      '<th>Order</th><th>Customer</th><th>Placed</th><th>Items</th><th>Total</th><th>Status</th><th>Tracking</th><th>Actions</th>' +
+      '</tr></thead><tbody>' +
+      orders.map(function (o) {
+        return '<tr>' +
+          '<td class="nowrap"><b>' + N.escapeHtml(o.number) + '</b><div class="small muted">' + N.escapeHtml(o.ship) + '</div></td>' +
+          '<td><div>' + N.escapeHtml(o.name) + '</div><div class="small muted">' + N.escapeHtml(o.email) + '</div></td>' +
+          '<td class="nowrap small">' + new Date(o.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '</td>' +
+          '<td class="small">' + (o.items || []).map(function (i) { return N.escapeHtml(i.name.split(' · ')[0]) + ' ×' + i.qty; }).join('<br>') + '</td>' +
+          '<td class="nowrap"><b>' + N.money(o.total) + '</b><div class="small muted">' + N.escapeHtml(o.payment.split(' · ')[0]) + '</div></td>' +
+          '<td><select class="input" data-status="' + o.number + '" style="width:auto;min-width:130px">' +
+          ['Processing', 'Shipped', 'Delivered', 'Cancelled', 'Refunded'].map(function (s) {
+            return '<option' + (o.status === s ? ' selected' : '') + '>' + s + '</option>';
+          }).join('') + '</select></td>' +
+          '<td><input class="input" data-tracking="' + o.number + '" value="' + N.escapeHtml(o.tracking || '') + '" placeholder="Add number" style="min-width:140px"></td>' +
+          '<td class="nowrap"><button class="btn btn--ghost btn--sm" data-order-view="' + o.number + '">View</button>' +
+          (canRefund ? ' <button class="btn btn--ghost btn--sm" data-refund="' + o.number + '">Refund</button>' : '') + '</td>' +
+          '</tr>';
+      }).join('') + '</tbody></table></div>';
   }
-  draw();
-}
-boot();
+
+  document.addEventListener('change', function (e) {
+    var st = e.target.closest('[data-status]');
+    if (st) {
+      updateOrder(st.getAttribute('data-status'), { status: st.value });
+      U.toast('Order ' + st.getAttribute('data-status') + ' set to ' + st.value + '.', 'ok');
+      return;
+    }
+    var tr = e.target.closest('[data-tracking]');
+    if (tr) {
+      updateOrder(tr.getAttribute('data-tracking'), { tracking: tr.value.trim() });
+      U.toast('Tracking number saved for ' + tr.getAttribute('data-tracking') + '.', 'ok');
+      return;
+    }
+    var os = e.target.closest('#ad-order-status');
+    if (os) { state.orderStatus = os.value; render(); }
+  });
+
+  /* -------------------------------------------------------------- products */
+  function renderProducts() {
+    var list = N.products();
+    var q = state.productQuery.toLowerCase();
+    var shown = q ? list.filter(function (p) {
+      return (p.name + ' ' + p.brand + ' ' + p.category + ' ' + p.sku).toLowerCase().indexOf(q) > -1;
+    }) : list;
+    var canEdit = allowed('products');
+
+    return '<div class="toolbar">' +
+      '<label class="sr-only" for="ad-prod-search">Search products</label>' +
+      '<input class="input" id="ad-prod-search" placeholder="Search name, brand or SKU" value="' + N.escapeHtml(state.productQuery) + '" style="max-width:280px">' +
+      '<span class="small muted">' + shown.length + ' of ' + list.length + ' products</span>' +
+      '<div class="grow"></div>' +
+      (canEdit ? '<button class="btn btn--accent btn--sm" id="ad-new-product">Add product</button>' : '<span class="badge badge--outline">Read only for your role</span>') +
+      '</div>' +
+      (canEdit ? '' : denyBox('Editing products')) +
+      '<div class="table-wrap" style="margin-top:16px"><table class="data"><thead><tr>' +
+      '<th>Product</th><th>Category</th><th>Price</th><th>Compare at</th><th>Stock</th><th>Rating</th><th>Actions</th></tr></thead><tbody>' +
+      shown.map(function (p) {
+        return '<tr>' +
+          '<td><div class="cell-prod"><img src="' + p.images[0] + '" alt=""><div><div style="font-weight:600;color:#0E1729">' + N.escapeHtml(p.name) + '</div>' +
+          '<div class="small muted">' + N.escapeHtml(p.brand) + ' · ' + N.escapeHtml(p.sku) + '</div></div></div></td>' +
+          '<td class="small">' + N.categoryName(p.category) + '</td>' +
+          '<td class="nowrap"><b>' + N.money(p.price) + '</b>' + (p.compareAt ? '<div class="small muted" style="text-decoration:line-through">' + N.money(p.compareAt) + '</div>' : '') + '</td>' +
+          '<td class="small nowrap">' + (p.compareAt ? N.money(p.compareAt) : '—') + '</td>' +
+          '<td><input class="input" data-stock="' + p.id + '" value="' + p.stock + '" inputmode="numeric" style="width:90px"' + (canEdit ? '' : ' disabled') + '>' +
+          (p.stock <= N.settings().lowStockThreshold ? ' <span class="badge badge--warn">Low</span>' : '') + '</td>' +
+          '<td class="small nowrap">' + p.rating.toFixed(1) + ' (' + p.ratingCount + ')</td>' +
+          '<td class="nowrap">' + (canEdit ? '<button class="btn btn--ghost btn--sm" data-edit-product="' + p.id + '">Edit</button> ' +
+            '<button class="btn btn--ghost btn--sm" data-del-product="' + p.id + '">Delete</button>' : '—') + '</td>' +
+          '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function productForm(p) {
+    p = p || {};
+    return '<div class="field"><label for="p-name">Product name</label><input class="input" id="p-name" value="' + N.escapeHtml(p.name || '') + '"></div>' +
+      '<div class="field-row"><div class="field"><label for="p-brand">Brand</label><input class="input" id="p-brand" value="' + N.escapeHtml(p.brand || '') + '"></div>' +
+      '<div class="field"><label for="p-sku">SKU</label><input class="input" id="p-sku" value="' + N.escapeHtml(p.sku || '') + '"></div></div>' +
+      '<div class="field-row"><div class="field"><label for="p-cat">Category</label><select class="input" id="p-cat">' +
+      N.categories().map(function (c) { return '<option value="' + c.slug + '"' + (p.category === c.slug ? ' selected' : '') + '>' + N.escapeHtml(c.name) + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="field"><label for="p-stock">Stock quantity</label><input class="input" id="p-stock" inputmode="numeric" value="' + (p.stock != null ? p.stock : 0) + '"></div></div>' +
+      '<div class="field-row"><div class="field"><label for="p-price">Price (' + N.settings().currency + ')</label><input class="input" id="p-price" inputmode="decimal" value="' + (p.price != null ? p.price : '') + '"></div>' +
+      '<div class="field"><label for="p-compare">Compare-at price <span class="muted">(optional)</span></label><input class="input" id="p-compare" inputmode="decimal" value="' + (p.compareAt != null ? p.compareAt : '') + '"></div></div>' +
+      '<div class="field"><label for="p-image">Main image URL</label><input class="input" id="p-image" value="' + N.escapeHtml((p.images || [])[0] || '') + '"></div>' +
+      '<div class="field"><label for="p-desc">Description</label><textarea class="input" id="p-desc">' + N.escapeHtml(p.description || '') + '</textarea></div>' +
+      '<div class="field"><label for="p-highlights">Highlights <span class="muted">(one per line)</span></label><textarea class="input" id="p-highlights">' + N.escapeHtml((p.highlights || []).join('\n')) + '</textarea></div>' +
+      '<div class="field"><label for="p-warranty">Warranty</label><input class="input" id="p-warranty" value="' + N.escapeHtml(p.warranty || '2 years manufacturer warranty') + '"></div>' +
+      '<div class="field-row"><label class="check"><input type="checkbox" id="p-featured"' + (p.featured ? ' checked' : '') + '> Featured on home</label>' +
+      '<label class="check"><input type="checkbox" id="p-deal"' + (p.deal ? ' checked' : '') + '> In today’s deals</label></div>' +
+      '<label class="check"><input type="checkbox" id="p-best"' + (p.bestseller ? ' checked' : '') + '> Best seller badge</label>';
+  }
+
+  /* ------------------------------------------------------------ categories */
+  function renderCategories() {
+    var cats = N.categories();
+    var list = N.products();
+    var canEdit = allowed('categories');
+    return (canEdit ? '<div class="toolbar"><span class="small muted">' + cats.length + ' categories</span><div class="grow"></div>' +
+      '<button class="btn btn--accent btn--sm" id="ad-new-cat">Add category</button></div>' : denyBox('Editing categories')) +
+      '<div class="grid grid--3">' + cats.map(function (c) {
+        var count = list.filter(function (p) { return p.category === c.slug; }).length;
+        return '<div class="panel"><img src="' + c.image + '" alt="" style="width:100%;height:140px;object-fit:cover;border-radius:14px;margin-bottom:14px">' +
+          '<h3 style="margin-bottom:4px">' + N.escapeHtml(c.name) + '</h3>' +
+          '<p class="small muted">' + count + ' products · slug <b>' + N.escapeHtml(c.slug) + '</b></p>' +
+          '<p class="small">' + N.escapeHtml(c.blurb) + '</p>' +
+          (canEdit ? '<div class="btn-row"><button class="btn btn--ghost btn--sm" data-edit-cat="' + c.slug + '">Edit</button>' +
+            '<button class="btn btn--ghost btn--sm" data-del-cat="' + c.slug + '">Delete</button></div>' : '') + '</div>';
+      }).join('') + '</div>';
+  }
+
+  /* ------------------------------------------------------------- customers */
+  function renderCustomers() {
+    var list = N.customers();
+    var q = state.customerQuery.toLowerCase();
+    var shown = q ? list.filter(function (c) { return (c.name + ' ' + c.email).toLowerCase().indexOf(q) > -1; }) : list;
+    var vip = list.filter(function (c) { return c.segment === 'VIP'; }).length;
+    return '<div class="kpis" style="margin-bottom:20px">' +
+      '<div class="kpi"><span>Customers</span><b>' + list.length + '</b><span class="delta">' + vip + ' VIPs</span></div>' +
+      '<div class="kpi"><span>Repeat rate</span><b>' + Math.round((list.filter(function (c) { return c.orders > 1; }).length / list.length) * 100) + '%</b><span class="delta">Ordered more than once</span></div>' +
+      '<div class="kpi"><span>Lifetime value</span><b>' + N.money(list.reduce(function (n, c) { return n + c.spend; }, 0) / list.length) + '</b><span class="delta">Average per customer</span></div>' +
+      '<div class="kpi"><span>New this month</span><b>' + list.filter(function (c) { return c.joined.slice(0, 7) === '2025-03'; }).length + '</b><span class="delta">Joined in March</span></div>' +
+      '</div>' +
+      '<div class="toolbar"><label class="sr-only" for="ad-cust-search">Search customers</label>' +
+      '<input class="input" id="ad-cust-search" placeholder="Search name or email" value="' + N.escapeHtml(state.customerQuery) + '" style="max-width:280px">' +
+      '<span class="small muted">' + shown.length + ' shown</span></div>' +
+      '<div class="table-wrap"><table class="data"><thead><tr><th>Customer</th><th>Segment</th><th>Orders</th><th>Spend</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' +
+      shown.map(function (c) {
+        return '<tr><td><div style="font-weight:600;color:#0E1729">' + N.escapeHtml(c.name) + '</div><div class="small muted">' + N.escapeHtml(c.email) + '</div></td>' +
+          '<td><span class="badge ' + (c.segment === 'VIP' ? 'badge--accent' : c.segment === 'New' ? 'badge--info' : 'badge--outline') + '">' + c.segment + '</span></td>' +
+          '<td>' + c.orders + '</td><td><b>' + N.money(c.spend) + '</b></td>' +
+          '<td class="small">' + new Date(c.joined).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '</td>' +
+          '<td class="nowrap"><button class="btn btn--ghost btn--sm" data-cust="' + N.escapeHtml(c.email) + '">Orders</button> ' +
+          '<button class="btn btn--ghost btn--sm" data-email-cust="' + N.escapeHtml(c.email) + '">Email</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* --------------------------------------------------------------- coupons */
+  function renderCoupons() {
+    var list = N.coupons();
+    var canEdit = allowed('coupons');
+    return (canEdit ? '<div class="toolbar"><span class="small muted">' + list.filter(function (c) { return c.active; }).length + ' active codes</span>' +
+      '<div class="grow"></div><button class="btn btn--accent btn--sm" id="ad-new-coupon">Create coupon</button></div>' : denyBox('Discounts')) +
+      '<div class="table-wrap"><table class="data"><thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Min spend</th><th>Uses</th><th>Expires</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+      list.map(function (c) {
+        return '<tr><td><b>' + N.escapeHtml(c.code) + '</b></td>' +
+          '<td class="small">' + (c.type === 'percent' ? 'Percentage' : c.type === 'fixed' ? 'Fixed amount' : 'Free shipping') + '</td>' +
+          '<td>' + (c.type === 'percent' ? c.value + '%' : c.type === 'fixed' ? N.money(c.value) : 'Free shipping') + '</td>' +
+          '<td>' + (c.minSpend ? N.money(c.minSpend) : '—') + '</td>' +
+          '<td>' + c.uses + (c.maxUses ? ' / ' + c.maxUses : '') + '</td>' +
+          '<td class="small">' + N.escapeHtml(c.expires) + '</td>' +
+          '<td><span class="badge ' + (c.active ? 'badge--success' : 'badge--outline') + '">' + (c.active ? 'Active' : 'Paused') + '</span></td>' +
+          '<td class="nowrap">' + (canEdit ? '<button class="btn btn--ghost btn--sm" data-edit-coupon="' + c.code + '">Edit</button> ' +
+            '<button class="btn btn--ghost btn--sm" data-toggle-coupon="' + c.code + '">' + (c.active ? 'Pause' : 'Activate') + '</button> ' +
+            '<button class="btn btn--ghost btn--sm" data-del-coupon="' + c.code + '">Delete</button>' : '—') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* --------------------------------------------------------------- content */
+  function renderContent() {
+    var b = N.banner();
+    var pages = N.content();
+    var canEdit = allowed('content');
+    return '<div class="grid grid--2" style="gap:20px;align-items:start">' +
+      '<div class="panel"><div class="panel-head"><h3>Homepage banner</h3><span class="badge badge--info">Live on home</span></div>' +
+      '<div class="field"><label for="b-kicker">Kicker line</label><input class="input" id="b-kicker" value="' + N.escapeHtml(b.kicker) + '"' + (canEdit ? '' : ' disabled') + '></div>' +
+      '<div class="field"><label for="b-title">Headline <span class="muted">(&lt;em&gt; highlights in accent colour)</span></label><input class="input" id="b-title" value="' + N.escapeHtml(b.title) + '"' + (canEdit ? '' : ' disabled') + '></div>' +
+      '<div class="field"><label for="b-sub">Sub-heading</label><textarea class="input" id="b-sub" style="min-height:90px"' + (canEdit ? '' : ' disabled') + '>' + N.escapeHtml(b.subtitle) + '</textarea></div>' +
+      '<div class="field-row"><div class="field"><label for="b-cta">Button label</label><input class="input" id="b-cta" value="' + N.escapeHtml(b.ctaLabel) + '"' + (canEdit ? '' : ' disabled') + '></div>' +
+      '<div class="field"><label for="b-ctahref">Button link</label><input class="input" id="b-ctahref" value="' + N.escapeHtml(b.ctaHref) + '"' + (canEdit ? '' : ' disabled') + '></div></div>' +
+      '<div class="field-row"><div class="field"><label for="b-cta2">Second button</label><input class="input" id="b-cta2" value="' + N.escapeHtml(b.cta2Label) + '"' + (canEdit ? '' : ' disabled') + '></div>' +
+      '<div class="field"><label for="b-cta2href">Second button link</label><input class="input" id="b-cta2href" value="' + N.escapeHtml(b.cta2Href) + '"' + (canEdit ? '' : ' disabled') + '></div></div>' +
+      '<div class="field"><label for="b-image">Banner image URL</label><input class="input" id="b-image" value="' + N.escapeHtml(b.image) + '"' + (canEdit ? '' : ' disabled') + '></div>' +
+      (canEdit ? '<div class="btn-row"><button class="btn btn--accent" id="b-save">Save banner</button><a class="btn btn--ghost" href="index.html">Preview home</a></div>' : denyBox('Page content')) +
+      '</div>' +
+
+      '<div class="panel"><div class="panel-head"><h3>Page content blocks</h3><span class="small muted">' + pages.length + ' blocks</span></div>' +
+      pages.map(function (p) {
+        return '<div class="list-row"><div style="flex:1"><div style="font-weight:600;color:#0E1729;font-size:.93rem">' + N.escapeHtml(p.key) + '</div>' +
+          '<div class="small muted">' + N.escapeHtml(p.page) + ' · updated ' + N.escapeHtml(p.updated) + '</div></div>' +
+          '<span class="badge ' + (p.status === 'Published' ? 'badge--success' : 'badge--outline') + '">' + N.escapeHtml(p.status) + '</span>' +
+          (canEdit ? '<button class="btn btn--ghost btn--sm" data-edit-page="' + p.id + '">Edit</button>' : '') + '</div>';
+      }).join('') +
+      '<p class="small muted" style="margin-top:14px">Content blocks feed the trust strip, warranty policy and footer legal text.</p>' +
+      '</div></div>';
+  }
+
+  /* -------------------------------------------------------------- settings */
+  function renderSettings() {
+    var s = N.settings();
+    var ship = N.shipping();
+    var canEdit = allowed('settings');
+    var dis = canEdit ? '' : ' disabled';
+    return (canEdit ? '' : denyBox('Store and payment settings')) +
+      '<div class="grid grid--2" style="gap:20px;align-items:start">' +
+      '<div class="panel"><div class="panel-head"><h3>Store details</h3></div>' +
+      '<div class="field"><label for="s-name">Store name</label><input class="input" id="s-name" value="' + N.escapeHtml(s.storeName) + '"' + dis + '></div>' +
+      '<div class="field"><label for="s-tag">Tagline</label><input class="input" id="s-tag" value="' + N.escapeHtml(s.tagline) + '"' + dis + '></div>' +
+      '<div class="field-row"><div class="field"><label for="s-email">Support email</label><input class="input" id="s-email" value="' + N.escapeHtml(s.supportEmail) + '"' + dis + '></div>' +
+      '<div class="field"><label for="s-phone">Support phone</label><input class="input" id="s-phone" value="' + N.escapeHtml(s.supportPhone) + '"' + dis + '></div></div>' +
+      '<div class="field"><label for="s-address">Trading address</label><input class="input" id="s-address" value="' + N.escapeHtml(s.address) + '"' + dis + '></div>' +
+      '<div class="field-row"><div class="field"><label for="s-currency">Currency symbol</label><input class="input" id="s-currency" value="' + N.escapeHtml(s.currency) + '"' + dis + '></div>' +
+      '<div class="field"><label for="s-tax">Tax rate (%)</label><input class="input" id="s-tax" inputmode="decimal" value="' + (s.taxRate * 100) + '"' + dis + '></div></div>' +
+      '<div class="field-row"><div class="field"><label for="s-free">Free shipping over</label><input class="input" id="s-free" inputmode="decimal" value="' + s.freeShippingOver + '"' + dis + '></div>' +
+      '<div class="field"><label for="s-low">Low stock threshold</label><input class="input" id="s-low" inputmode="numeric" value="' + s.lowStockThreshold + '"' + dis + '></div></div>' +
+      '</div>' +
+
+      '<div><div class="panel"><div class="panel-head"><h3>Payment settings</h3><span class="badge badge--success">Server verified</span></div>' +
+      '<label class="check" style="margin-bottom:10px"><input type="checkbox" id="s-cards"' + (s.acceptCards ? ' checked' : '') + dis + '> Accept credit and debit cards (3-D Secure)</label>' +
+      '<label class="check" style="margin-bottom:10px"><input type="checkbox" id="s-wallet"' + (s.acceptWallet ? ' checked' : '') + '> Accept Apple Pay and Google Pay</label>' +
+      '<label class="check" style="margin-bottom:10px"><input type="checkbox" id="s-bank"' + (s.acceptBankTransfer ? ' checked' : '') + '> Allow bank transfer</label>' +
+      '<div class="field" style="margin-top:14px"><label for="s-provider">Gateway</label><input class="input" id="s-provider" value="' + N.escapeHtml(s.paymentProvider) + '"' + dis + '></div>' +
+      '<label class="check"><input type="checkbox" id="s-test"' + (s.paymentTestMode ? ' checked' : '') + dis + '> Test mode (no real charges)</label>' +
+      '<div class="notice notice--info" style="margin-top:14px"><span>Card data never touches the store. The gateway authorises the payment and our server confirms the transaction before any order is released or stock is deducted.</span></div>' +
+      '</div>' +
+
+      '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Shipping methods</h3></div>' +
+      ship.map(function (o) {
+        return '<div class="list-row"><div style="flex:1"><div style="font-weight:600;color:#0E1729;font-size:.93rem">' + N.escapeHtml(o.name) + '</div>' +
+          '<div class="small muted">' + N.escapeHtml(o.eta) + ' · free over ' + N.money(o.freeOver) + '</div></div>' +
+          '<input class="input" data-ship-price="' + o.id + '" value="' + o.price + '" inputmode="decimal" style="width:100px"' + dis + '>' +
+          (canEdit ? '<button class="btn btn--ghost btn--sm" data-save-ship="' + o.id + '">Save</button>' : '') + '</div>';
+      }).join('') + '</div>' +
+      (canEdit ? '<div class="btn-row" style="margin-top:18px"><button class="btn btn--accent" id="s-save">Save all settings</button></div>' : '') +
+      '</div></div>';
+  }
+
+  /* ----------------------------------------------------------------- staff */
+  function renderStaff() {
+    var staff = N.staff();
+    var r = N.permissions[state.role];
+    return '<div class="panel" style="margin-bottom:20px"><div class="panel-head"><h3>Team members</h3><span class="badge badge--outline">' + staff.length + ' seats</span></div>' +
+      '<div class="table-wrap"><table class="data"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Actions</th></tr></thead><tbody>' +
+      staff.map(function (p) {
+        return '<tr><td><b>' + N.escapeHtml(p.name) + '</b></td><td class="small">' + N.escapeHtml(p.email) + '</td>' +
+          '<td><span class="badge ' + (p.role === 'owner' ? 'badge--accent' : p.role === 'manager' ? 'badge--info' : 'badge--outline') + '">' + N.permissions[p.role].label + '</span></td>' +
+          '<td class="small">' + new Date(p.lastLogin).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</td>' +
+          '<td class="nowrap">' + (allowed('staff') && p.role !== 'owner' ? '<button class="btn btn--ghost btn--sm" data-change-role="' + p.id + '">Change role</button> ' +
+            '<button class="btn btn--ghost btn--sm" data-remove-staff="' + p.id + '">Remove</button>' : '—') + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>' +
+
+      '<div class="panel"><div class="panel-head"><h3>What each role can do</h3><span class="small muted">Viewing as ' + r.label + '</span></div>' +
+      '<div class="table-wrap"><table class="data"><thead><tr><th>Capability</th>' +
+      ['owner', 'manager', 'support'].map(function (k) { return '<th>' + N.permissions[k].label + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      [['analytics', 'View analytics'], ['products', 'Manage products & prices'], ['categories', 'Manage categories'],
+       ['orders', 'Update order status & tracking'], ['refunds', 'Issue refunds'], ['customers', 'View customer records'],
+       ['coupons', 'Create discounts'], ['content', 'Edit homepage & content'], ['settings', 'Change store & payment settings'],
+       ['staff', 'Manage team & roles']].map(function (row) {
+        return '<tr><td><b>' + row[1] + '</b></td>' + ['owner', 'manager', 'support'].map(function (k) {
+          var yes = N.permissions[k].can.indexOf(row[0]) > -1;
+          return '<td>' + (yes ? '<span class="badge badge--success">Yes</span>' : '<span class="badge badge--outline">No</span>') + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div class="notice notice--info" style="margin-top:16px"><span>Every permission above is enforced per request by the store backend once it is connected — the browser only decides what to draw.</span></div></div>';
+  }
+
+  /* ------------------------------------------------------------------ render */
+  function render() {
+    renderNav();
+    var s = SECTIONS.filter(function (x) { return x.id === state.section; })[0];
+    document.getElementById('admin-title').textContent = s.title;
+    document.getElementById('admin-eyebrow').textContent = N.permissions[state.role].label + ' workspace';
+    var view = document.getElementById('admin-view');
+    if (!allowed(s.perm)) {
+      view.innerHTML = '<div class="notice notice--warn"><span><b>' + N.escapeHtml(s.label) + ' is not available to the ' + N.permissions[state.role].label +
+        ' role.</b> ' + N.escapeHtml(N.permissions[state.role].desc) + '</span></div>';
+      return;
+    }
+    view.innerHTML =
+      state.section === 'overview' ? renderOverview() :
+      state.section === 'orders' ? renderOrders() :
+      state.section === 'products' ? renderProducts() :
+      state.section === 'categories' ? renderCategories() :
+      state.section === 'customers' ? renderCustomers() :
+      state.section === 'coupons' ? renderCoupons() :
+      state.section === 'content' ? renderContent() :
+      state.section === 'settings' ? renderSettings() : renderStaff();
+  }
+
+  /* -------------------------------------------------------------- actions */
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'ad-prod-search') {
+      state.productQuery = e.target.value;
+      var scroll = window.scrollY;
+      render();
+      document.getElementById('ad-prod-search').focus();
+      window.scrollTo(0, scroll);
+    }
+    if (e.target.id === 'ad-cust-search') {
+      state.customerQuery = e.target.value;
+      var y = window.scrollY;
+      render();
+      document.getElementById('ad-cust-search').focus();
+      window.scrollTo(0, y);
+    }
+  });
+
+  document.addEventListener('change', function (e) {
+    var stock = e.target.closest('[data-stock]');
+    if (stock) {
+      N.setStock(stock.getAttribute('data-stock'), stock.value);
+      U.toast('Stock updated to ' + stock.value + ' units.', 'ok');
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    /* restock shortcut */
+    var rs = e.target.closest('[data-restock]');
+    if (rs) {
+      var p = N.product(rs.getAttribute('data-restock'));
+      openModal('Restock ' + p.name, '<div class="field"><label for="rs-qty">Units to add</label><input class="input" id="rs-qty" value="24" inputmode="numeric"></div>', function () {
+        N.setStock(p.id, p.stock + (parseInt(document.getElementById('rs-qty').value, 10) || 0));
+        U.toast(p.name + ' restocked.', 'ok');
+        render();
+      });
+      return;
+    }
+
+    /* products */
+    if (e.target.id === 'ad-new-product') {
+      openModal('Add product', productForm(null), function () {
+        var name = document.getElementById('p-name').value.trim();
+        if (!name) { U.toast('A product needs a name.', 'err'); return false; }
+        var list = N.products();
+        var id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        list.push({
+          id: id, name: name, brand: document.getElementById('p-brand').value.trim() || 'NPN',
+          category: document.getElementById('p-cat').value, price: Number(document.getElementById('p-price').value) || 0,
+          compareAt: Number(document.getElementById('p-compare').value) || null,
+          stock: parseInt(document.getElementById('p-stock').value, 10) || 0,
+          sku: document.getElementById('p-sku').value.trim() || ('NPN-' + id.slice(0, 6).toUpperCase()),
+          rating: 4.5, ratingCount: 0,
+          featured: document.getElementById('p-featured').checked,
+          deal: document.getElementById('p-deal').checked,
+          bestseller: document.getElementById('p-best').checked,
+          warranty: document.getElementById('p-warranty').value.trim(),
+          description: document.getElementById('p-desc').value.trim(),
+          highlights: document.getElementById('p-highlights').value.split('\n').filter(Boolean),
+          specs: { Category: N.categoryName(document.getElementById('p-cat').value) },
+          variants: {}, priceDelta: {},
+          images: [document.getElementById('p-image').value.trim() || 'assets/phone-titanium-1.png']
+        });
+        N.saveProducts(list);
+        N.setStock(id, parseInt(document.getElementById('p-stock').value, 10) || 0);
+        U.toast('Product added to the catalogue.', 'ok');
+        render();
+      });
+      return;
+    }
+    var ep = e.target.closest('[data-edit-product]');
+    if (ep) {
+      var pid = ep.getAttribute('data-edit-product');
+      var prod = N.product(pid);
+      openModal('Edit ' + prod.name, productForm(prod), function () {
+        var list = N.products().map(function (p) {
+          if (p.id !== pid) return p;
+          var images = p.images.slice();
+          images[0] = document.getElementById('p-image').value.trim() || images[0];
+          return Object.assign(p, {
+            name: document.getElementById('p-name').value.trim(),
+            brand: document.getElementById('p-brand').value.trim(),
+            category: document.getElementById('p-cat').value,
+            price: Number(document.getElementById('p-price').value) || p.price,
+            compareAt: Number(document.getElementById('p-compare').value) || null,
+            stock: parseInt(document.getElementById('p-stock').value, 10) || 0,
+            sku: document.getElementById('p-sku').value.trim(),
+            warranty: document.getElementById('p-warranty').value.trim(),
+            description: document.getElementById('p-desc').value.trim(),
+            highlights: document.getElementById('p-highlights').value.split('\n').filter(Boolean),
+            featured: document.getElementById('p-featured').checked,
+            deal: document.getElementById('p-deal').checked,
+            bestseller: document.getElementById('p-best').checked,
+            images: images
+          });
+        });
+        N.saveProducts(list);
+        N.setStock(pid, parseInt(document.getElementById('p-stock').value, 10) || 0);
+        U.toast('Product saved.', 'ok');
+        render();
+      });
+      return;
+    }
+    var dp = e.target.closest('[data-del-product]');
+    if (dp) {
+      var delId = dp.getAttribute('data-del-product');
+      if (confirm('Remove this product from the catalogue?')) {
+        N.saveProducts(N.products().filter(function (p) { return p.id !== delId; }));
+        U.toast('Product removed.');
+        render();
+      }
+      return;
+    }
+
+    /* categories */
+    if (e.target.id === 'ad-new-cat') {
+      openModal('Add category',
+        '<div class="field"><label for="c-name">Name</label><input class="input" id="c-name"></div>' +
+        '<div class="field"><label for="c-blurb">Description</label><input class="input" id="c-blurb"></div>' +
+        '<div class="field"><label for="c-image">Tile image URL</label><input class="input" id="c-image" value="assets/hero-devices-1.png"></div>', function () {
+          var name = document.getElementById('c-name').value.trim();
+          if (!name) return false;
+          var list = N.categories();
+          list.push({
+            slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: name,
+            blurb: document.getElementById('c-blurb').value.trim(), image: document.getElementById('c-image').value.trim()
+          });
+          N.saveCategories(list);
+          U.toast('Category added.', 'ok');
+          render();
+        });
+      return;
+    }
+    var ec = e.target.closest('[data-edit-cat]');
+    if (ec) {
+      var slug = ec.getAttribute('data-edit-cat');
+      var cat = N.categories().filter(function (c) { return c.slug === slug; })[0];
+      openModal('Edit ' + cat.name,
+        '<div class="field"><label for="c-name">Name</label><input class="input" id="c-name" value="' + N.escapeHtml(cat.name) + '"></div>' +
+        '<div class="field"><label for="c-blurb">Description</label><input class="input" id="c-blurb" value="' + N.escapeHtml(cat.blurb) + '"></div>' +
+        '<div class="field"><label for="c-image">Tile image URL</label><input class="input" id="c-image" value="' + N.escapeHtml(cat.image) + '"></div>', function () {
+          var list = N.categories().map(function (c) {
+            if (c.slug !== slug) return c;
+            c.name = document.getElementById('c-name').value.trim();
+            c.blurb = document.getElementById('c-blurb').value.trim();
+            c.image = document.getElementById('c-image').value.trim();
+            return c;
+          });
+          N.saveCategories(list);
+          U.toast('Category saved.', 'ok');
+          render();
+        });
+      return;
+    }
+    var dc = e.target.closest('[data-del-cat]');
+    if (dc) {
+      var dslug = dc.getAttribute('data-del-cat');
+      var used = N.products().filter(function (p) { return p.category === dslug; }).length;
+      if (used) { U.toast(used + ' products still use this category.', 'err'); return; }
+      if (confirm('Delete this category?')) {
+        N.saveCategories(N.categories().filter(function (c) { return c.slug !== dslug; }));
+        U.toast('Category deleted.');
+        render();
+      }
+      return;
+    }
+
+    /* coupons */
+    if (e.target.id === 'ad-new-coupon') {
+      openModal('Create coupon',
+        '<div class="field"><label for="k-code">Code</label><input class="input" id="k-code" placeholder="SPRING15"></div>' +
+        '<div class="field-row"><div class="field"><label for="k-type">Type</label><select class="input" id="k-type"><option value="percent">Percentage off</option><option value="fixed">Fixed amount off</option><option value="shipping">Free shipping</option></select></div>' +
+        '<div class="field"><label for="k-value">Value</label><input class="input" id="k-value" value="10" inputmode="decimal"></div></div>' +
+        '<div class="field-row"><div class="field"><label for="k-min">Minimum spend</label><input class="input" id="k-min" value="0" inputmode="decimal"></div>' +
+        '<div class="field"><label for="k-exp">Expires</label><input class="input" id="k-exp" type="date" value="2025-12-31"></div></div>' +
+        '<div class="field"><label for="k-max">Maximum uses</label><input class="input" id="k-max" value="500" inputmode="numeric"></div>', function () {
+          var code = document.getElementById('k-code').value.trim().toUpperCase();
+          if (!code) return false;
+          var list = N.coupons();
+          if (list.some(function (c) { return c.code === code; })) { U.toast('That code already exists.', 'err'); return false; }
+          list.push({
+            code: code, type: document.getElementById('k-type').value,
+            value: Number(document.getElementById('k-value').value) || 0,
+            minSpend: Number(document.getElementById('k-min').value) || 0,
+            maxUses: parseInt(document.getElementById('k-max').value, 10) || 0,
+            uses: 0, expires: document.getElementById('k-exp').value, active: true
+          });
+          N.saveCoupons(list);
+          U.toast('Coupon ' + code + ' created.', 'ok');
+          render();
+        });
+      return;
+    }
+    var ecc = e.target.closest('[data-edit-coupon]');
+    if (ecc) {
+      var ccode = ecc.getAttribute('data-edit-coupon');
+      var cp = N.coupons().filter(function (c) { return c.code === ccode; })[0];
+      openModal('Edit ' + ccode,
+        '<div class="field"><label for="k-value">Value</label><input class="input" id="k-value" value="' + cp.value + '" inputmode="decimal"></div>' +
+        '<div class="field-row"><div class="field"><label for="k-min">Minimum spend</label><input class="input" id="k-min" value="' + cp.minSpend + '" inputmode="decimal"></div>' +
+        '<div class="field"><label for="k-exp">Expires</label><input class="input" id="k-exp" value="' + N.escapeHtml(cp.expires) + '"></div></div>' +
+        '<div class="field"><label for="k-max">Maximum uses</label><input class="input" id="k-max" value="' + cp.maxUses + '" inputmode="numeric"></div>', function () {
+          var list = N.coupons().map(function (c) {
+            if (c.code !== ccode) return c;
+            c.value = Number(document.getElementById('k-value').value) || 0;
+            c.minSpend = Number(document.getElementById('k-min').value) || 0;
+            c.maxUses = parseInt(document.getElementById('k-max').value, 10) || 0;
+            c.expires = document.getElementById('k-exp').value;
+            return c;
+          });
+          N.saveCoupons(list);
+          U.toast('Coupon updated.', 'ok');
+          render();
+        });
+      return;
+    }
+    var tc = e.target.closest('[data-toggle-coupon]');
+    if (tc) {
+      var tcode = tc.getAttribute('data-toggle-coupon');
+      var list2 = N.coupons().map(function (c) { if (c.code === tcode) c.active = !c.active; return c; });
+      N.saveCoupons(list2);
+      U.toast('Coupon ' + (list2.filter(function (c) { return c.code === tcode; })[0].active ? 'activated' : 'paused') + '.', 'ok');
+      render();
+      return;
+    }
+    var dcp = e.target.closest('[data-del-coupon]');
+    if (dcp) {
+      var dcode = dcp.getAttribute('data-del-coupon');
+      if (confirm('Delete coupon ' + dcode + '?')) {
+        N.saveCoupons(N.coupons().filter(function (c) { return c.code !== dcode; }));
+        U.toast('Coupon deleted.');
+        render();
+      }
+      return;
+    }
+
+    /* content */
+    if (e.target.id === 'b-save') {
+      N.saveBanner({
+        kicker: document.getElementById('b-kicker').value,
+        title: document.getElementById('b-title').value,
+        subtitle: document.getElementById('b-sub').value,
+        ctaLabel: document.getElementById('b-cta').value,
+        ctaHref: document.getElementById('b-ctahref').value,
+        cta2Label: document.getElementById('b-cta2').value,
+        cta2Href: document.getElementById('b-cta2href').value,
+        image: document.getElementById('b-image').value
+      });
+      U.toast('Homepage banner updated — open the store to see it.', 'ok');
+      return;
+    }
+    var epg = e.target.closest('[data-edit-page]');
+    if (epg) {
+      var pg = N.content().filter(function (p) { return p.id === epg.getAttribute('data-edit-page'); })[0];
+      openModal('Edit “' + pg.key + '”',
+        '<div class="field"><label for="pg-status">Status</label><select class="input" id="pg-status">' +
+        ['Published', 'Draft'].map(function (s) { return '<option' + (pg.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label for="pg-body">Body</label><textarea class="input" id="pg-body" style="min-height:160px">' + N.escapeHtml(pg.body) + '</textarea></div>', function () {
+          var list = N.content().map(function (p) {
+            if (p.id !== pg.id) return p;
+            p.status = document.getElementById('pg-status').value;
+            p.body = document.getElementById('pg-body').value;
+            p.updated = new Date().toISOString().slice(0, 10);
+            return p;
+          });
+          N.saveContent(list);
+          U.toast('Content block saved.', 'ok');
+          render();
+        });
+      return;
+    }
+
+    /* settings */
+    if (e.target.id === 's-save') {
+      N.saveSettings({
+        storeName: document.getElementById('s-name').value,
+        tagline: document.getElementById('s-tag').value,
+        supportEmail: document.getElementById('s-email').value,
+        supportPhone: document.getElementById('s-phone').value,
+        address: document.getElementById('s-address').value,
+        currency: document.getElementById('s-currency').value,
+        taxRate: (Number(document.getElementById('s-tax').value) || 0) / 100,
+        freeShippingOver: Number(document.getElementById('s-free').value) || 0,
+        lowStockThreshold: parseInt(document.getElementById('s-low').value, 10) || 0,
+        acceptCards: document.getElementById('s-cards').checked,
+        acceptWallet: document.getElementById('s-wallet').checked,
+        acceptBankTransfer: document.getElementById('s-bank').checked,
+        paymentProvider: document.getElementById('s-provider').value,
+        paymentTestMode: document.getElementById('s-test').checked
+      });
+      U.toast('Store settings saved.', 'ok');
+      render();
+      return;
+    }
+    var ss = e.target.closest('[data-save-ship]');
+    if (ss) {
+      var sid = ss.getAttribute('data-save-ship');
+      var list3 = N.shipping().map(function (o) {
+        if (o.id === sid) o.price = Number(document.querySelector('[data-ship-price="' + sid + '"]').value) || 0;
+        return o;
+      });
+      N.saveShipping(list3);
+      U.toast('Shipping price updated.', 'ok');
+      return;
+    }
+
+    /* orders */
+    var ov = e.target.closest('[data-order-view]');
+    if (ov) {
+      var order = N.orderByNumber(ov.getAttribute('data-order-view'));
+      openModal('Order ' + order.number,
+        '<div class="grid grid--2" style="gap:16px">' +
+        '<div><span class="label">Customer</span><p>' + N.escapeHtml(order.name) + '<br><span class="muted small">' + N.escapeHtml(order.email) + '</span></p></div>' +
+        '<div><span class="label">Payment</span><p>' + N.escapeHtml(order.payment) + '</p></div>' +
+        '<div><span class="label">Shipping</span><p>' + N.escapeHtml(order.ship) + (order.tracking ? '<br><span class="small muted">' + N.escapeHtml(order.tracking) + '</span>' : '') + '</p></div>' +
+        '<div><span class="label">Total</span><p><b>' + N.money(order.total) + '</b></p></div></div>' +
+        '<h4 style="margin-top:18px">Items</h4>' +
+        (order.items || []).map(function (it) {
+          return '<div class="list-row"><div style="flex:1"><div style="font-weight:600;color:#0E1729;font-size:.92rem">' + N.escapeHtml(it.name) + '</div>' +
+            '<div class="small muted">Qty ' + it.qty + ' · ' + N.money(it.price) + '</div></div><b>' + N.money(it.price * it.qty) + '</b></div>';
+        }).join('') +
+        '<h4 style="margin-top:18px">Timeline</h4>' +
+        (order.timeline || []).map(function (t) {
+          return '<div class="list-row"><div style="flex:1"><div style="font-weight:600;color:#0E1729;font-size:.9rem">' + N.escapeHtml(t.label) + '</div></div><span class="small muted">' + N.escapeHtml(t.date || '—') + '</span></div>';
+        }).join(''), null);
+      return;
+    }
+    var rf = e.target.closest('[data-refund]');
+    if (rf) {
+      var rnum = rf.getAttribute('data-refund');
+      if (!allowed('refunds')) { U.toast('Only owners and managers can issue refunds.', 'err'); return; }
+      if (confirm('Refund the full amount for ' + rnum + ' and return the stock to the shelf?')) {
+        var ro = N.orderByNumber(rnum);
+        (ro.items || []).forEach(function (it) { N.adjustStock(it.id, it.qty); });
+        updateOrder(rnum, { status: 'Refunded', payment: 'Refunded · Card' });
+        U.toast('Refund recorded and stock returned.', 'ok');
+        render();
+      }
+      return;
+    }
+
+    /* customers */
+    var cu = e.target.closest('[data-cust]');
+    if (cu) {
+      var cemail = cu.getAttribute('data-cust');
+      var theirs = N.allOrders().filter(function (o) { return o.email === cemail; });
+      openModal('Orders for ' + cemail,
+        theirs.length ? theirs.map(function (o) {
+          return '<div class="list-row"><div style="flex:1"><div style="font-weight:600;color:#0E1729;font-size:.92rem">' + N.escapeHtml(o.number) + '</div>' +
+            '<div class="small muted">' + new Date(o.date).toLocaleDateString('en-GB') + ' · ' + N.escapeHtml(o.status) + '</div></div>' +
+            '<b>' + N.money(o.total) + '</b></div>';
+        }).join('') : '<p class="muted">No orders recorded for this customer yet.</p>', null);
+      return;
+    }
+    var ecust = e.target.closest('[data-email-cust]');
+    if (ecust) {
+      location.href = 'mailto:' + ecust.getAttribute('data-email-cust') + '?subject=About your NPN Dev order';
+      return;
+    }
+
+    /* staff */
+    var cr = e.target.closest('[data-change-role]');
+    if (cr) {
+      var sid2 = cr.getAttribute('data-change-role');
+      var person = N.staff().filter(function (p) { return p.id === sid2; })[0];
+      openModal('Change role for ' + person.name,
+        '<div class="field"><label for="st-role">Role</label><select class="input" id="st-role">' +
+        ['manager', 'support'].map(function (k) { return '<option value="' + k + '"' + (person.role === k ? ' selected' : '') + '>' + N.permissions[k].label + '</option>'; }).join('') +
+        '</select><p class="hint">' + N.escapeHtml(N.permissions.manager.desc) + '</p></div>', function () {
+          U.toast(person.name + ' will get the ' + N.permissions[document.getElementById('st-role').value].label + ' permissions.', 'ok');
+        });
+      return;
+    }
+    var rms = e.target.closest('[data-remove-staff]');
+    if (rms) { U.toast('Team changes are saved by the store backend once connected.', 'warn'); return; }
+  });
+
+  /* export + reset */
+  document.getElementById('admin-export').addEventListener('click', function () {
+    var rows = [['Order', 'Date', 'Customer', 'Email', 'Status', 'Tracking', 'Total']];
+    N.allOrders().forEach(function (o) {
+      rows.push([o.number, o.date.slice(0, 10), o.name, o.email, o.status, o.tracking || '', o.total.toFixed(2)]);
+    });
+    var csv = rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+    var blob = new Blob([csv], { type: 'text/csv' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'npn-dev-orders.csv';
+    a.click();
+    U.toast('Orders exported as CSV.', 'ok');
+  });
+
+  document.getElementById('admin-reset').addEventListener('click', function () {
+    if (!confirm('Reset catalogue, stock and admin edits back to the sample data?')) return;
+    N.resetProducts();
+    ['npn.coupons', 'npn.banner', 'npn.settings', 'npn.shipping', 'npn.content', 'npn.categories', 'npn.orderPatch'].forEach(function (k) { localStorage.removeItem(k); });
+    U.toast('Demo data restored.', 'ok');
+    render();
+  });
+
+  render();
+})();
 </script>
 </body>
 </html>

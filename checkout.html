@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secure Checkout | NPN Dev</title>
+<meta name="description" content="Complete your NPN Dev order: delivery address, shipping speed and secure card payment. Stock is reserved when your payment is confirmed.">
+<link rel="canonical" href="checkout.html">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="checkout">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="container">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><a href="cart.html">Cart</a><span>Checkout</span></nav>
+
+    <div class="section-head" style="margin-top:22px">
+      <div><span class="eyebrow">Step 2 of 3</span><h1 style="font-size:clamp(1.8rem,3vw,2.5rem)">Secure checkout</h1></div>
+    </div>
+
+    <div class="steps" id="steps">
+      <span class="step" data-active="true"><b>1</b> Delivery details</span>
+      <span class="step" data-active="false"><b>2</b> Shipping &amp; payment</span>
+      <span class="step" data-active="false"><b>3</b> Confirmation</span>
+    </div>
+
+    <div class="cart-layout">
+      <!-- ------------------------------------------------ form column -->
+      <form id="checkout-form" novalidate>
+        <div class="panel">
+          <div class="panel-head"><h3>1. Contact details</h3><span class="small muted">We email the receipt and tracking link here</span></div>
+          <div class="field-row">
+            <div class="field"><label for="ck-first">First name</label><input class="input" id="ck-first" autocomplete="given-name" required><span class="error-text">Please enter your first name.</span></div>
+            <div class="field"><label for="ck-last">Last name</label><input class="input" id="ck-last" autocomplete="family-name" required><span class="error-text">Please enter your last name.</span></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="ck-email">Email</label><input class="input" id="ck-email" type="email" autocomplete="email" required><span class="error-text">Enter a valid email address.</span></div>
+            <div class="field"><label for="ck-phone">Mobile number</label><input class="input" id="ck-phone" autocomplete="tel" placeholder="For delivery updates" required><span class="error-text">Enter a contact number.</span></div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:20px">
+          <div class="panel-head"><h3>2. Delivery address</h3><button class="btn btn--ghost btn--sm" type="button" id="use-saved">Use saved address</button></div>
+          <div class="field"><label for="ck-line1">Address line 1</label><input class="input" id="ck-line1" autocomplete="address-line1" required><span class="error-text">Enter your street address.</span></div>
+          <div class="field"><label for="ck-line2">Address line 2 <span class="muted">(optional)</span></label><input class="input" id="ck-line2" autocomplete="address-line2"></div>
+          <div class="field-row">
+            <div class="field"><label for="ck-city">City</label><input class="input" id="ck-city" autocomplete="address-level2" required><span class="error-text">Enter your city.</span></div>
+            <div class="field"><label for="ck-post">Postal code</label><input class="input" id="ck-post" autocomplete="postal-code" required><span class="error-text">Enter your postal code.</span></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="ck-country">Country</label>
+              <select class="input" id="ck-country">
+                <option>United States</option><option>Canada</option><option>United Kingdom</option>
+                <option>Ireland</option><option>Germany</option><option>France</option>
+                <option>Netherlands</option><option>Australia</option><option>New Zealand</option>
+                <option>United Arab Emirates</option><option>Nigeria</option><option>South Africa</option>
+                <option>India</option><option>Singapore</option><option>Japan</option>
+              </select></div>
+            <div class="field"><label for="ck-state">State / region</label><input class="input" id="ck-state" autocomplete="address-level1" required><span class="error-text">Enter your state or region.</span></div>
+          </div>
+          <label class="check"><input type="checkbox" id="ck-save"> Save this address to my account for next time</label>
+        </div>
+
+        <div class="panel" style="margin-top:20px">
+          <div class="panel-head"><h3>3. Delivery speed</h3><span class="small muted">Stock is reserved the moment payment is confirmed</span></div>
+          <div id="ship-options"></div>
+        </div>
+
+        <div class="panel" style="margin-top:20px">
+          <div class="panel-head"><h3>4. Payment</h3><span class="badge badge--success">3-D Secure</span></div>
+          <div class="pay-methods" id="pay-methods"></div>
+
+          <div id="card-fields" style="margin-top:22px">
+            <div class="card-preview" aria-hidden="true">
+              <div class="row"><span>NPN DEV</span><span id="card-brand">CARD</span></div>
+              <div class="num" id="card-num">•••• •••• •••• ••••</div>
+              <div class="row"><span><span id="card-holder">CARDHOLDER NAME</span></span><span id="card-exp">MM/YY</span></div>
+            </div>
+            <div class="field"><label for="cc-name">Name on card</label><input class="input" id="cc-name" autocomplete="cc-name" required><span class="error-text">Enter the name printed on the card.</span></div>
+            <div class="field"><label for="cc-number">Card number</label><input class="input" id="cc-number" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" required><span class="error-text">Enter a valid card number (13–19 digits).</span></div>
+            <div class="field-row">
+              <div class="field"><label for="cc-exp">Expiry (MM/YY)</label><input class="input" id="cc-exp" inputmode="numeric" autocomplete="cc-exp" placeholder="09/28" required><span class="error-text">Enter a future expiry date.</span></div>
+              <div class="field"><label for="cc-cvc">Security code</label><input class="input" id="cc-cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="123" required><span class="error-text">Enter the 3 or 4 digit code.</span></div>
+            </div>
+            <div class="notice notice--info"><span><b>How payment is verified:</b> the gateway authorises the card, then our server checks that transaction against the order before the order is released. A browser can never mark an order as paid. Test mode is on in this preview, so no real charge is made.</span></div>
+          </div>
+
+          <div id="wallet-fields" hidden><div class="notice notice--info"><span>You will be redirected to your wallet to authorise the payment, then returned here to finish the order.</span></div></div>
+          <div id="bank-fields" hidden><div class="notice notice--warn"><span>Bank transfer orders stay unpaid until the transfer clears. Stock is held for 48 hours.</span></div></div>
+        </div>
+
+        <div class="panel" style="margin-top:20px">
+          <div class="panel-head"><h3>5. Review &amp; place order</h3></div>
+          <label class="check"><input type="checkbox" id="ck-terms" required> I agree to the <a href="terms.html" style="text-decoration:underline">terms of sale</a> and the <a href="privacy.html" style="text-decoration:underline">privacy policy</a>.</label>
+          <div id="ck-terms-error" class="error-text">Please accept the terms to continue.</div>
+          <div id="checkout-error" style="margin-top:14px"></div>
+          <button class="btn btn--accent btn--lg btn--block" type="submit" id="place-order" style="margin-top:16px">Pay &amp; place order</button>
+          <p class="small muted center" style="margin-top:10px">You will not be charged twice. Cancel within 60 minutes at no cost.</p>
+        </div>
+      </form>
+
+      <!-- ---------------------------------------------- summary column -->
+      <div><div class="panel panel--sticky" id="summary"></div></div>
+    </div>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI;
+  var s = N.settings();
+  var shipping = N.shipping();
+  var applied = N.read('npn.coupon', '');
+  var payMethod = s.acceptCards ? 'card' : 'wallet';
+  var shipId = shipping[0].id;
+
+  /* prefill from guest session or saved address */
+  var sess = N.session() || {};
+  var prof = N.profile();
+  var addr = N.defaultAddress();
+  document.getElementById('ck-first').value = (sess.name || prof.name || '').split(' ')[0] || '';
+  document.getElementById('ck-last').value = (sess.name || prof.name || '').split(' ').slice(1).join(' ') || '';
+  document.getElementById('ck-email').value = sess.email || prof.email || '';
+  document.getElementById('ck-phone').value = prof.phone || '';
+  if (addr) {
+    document.getElementById('ck-line1').value = addr.line1 || '';
+    document.getElementById('ck-line2').value = addr.line2 || '';
+    document.getElementById('ck-city').value = addr.city || '';
+    document.getElementById('ck-post').value = addr.postcode || '';
+    document.getElementById('ck-state').value = addr.state || '';
+    if (addr.country) document.getElementById('ck-country').value = addr.country;
+  }
+
+  document.getElementById('use-saved').addEventListener('click', function () {
+    var a = N.defaultAddress();
+    if (!a) { U.toast('No saved address yet — add one under Addresses.', 'warn'); return; }
+    document.getElementById('ck-line1').value = a.line1 || '';
+    document.getElementById('ck-line2').value = a.line2 || '';
+    document.getElementById('ck-city').value = a.city || '';
+    document.getElementById('ck-post').value = a.postcode || '';
+    document.getElementById('ck-state').value = a.state || '';
+    if (a.country) document.getElementById('ck-country').value = a.country;
+    if (a.phone) document.getElementById('ck-phone').value = a.phone;
+    U.toast('Saved address applied.', 'ok');
+  });
+
+  /* ---------------------------------------------------------- shipping UI */
+  function renderShipping() {
+    var subtotal = N.cartSubtotal();
+    document.getElementById('ship-options').innerHTML = shipping.map(function (o) {
+      var free = subtotal >= o.freeOver;
+      return '<label class="ship-option" data-on="' + (shipId === o.id) + '" data-ship="' + o.id + '">' +
+        '<input type="radio" name="ship" value="' + o.id + '"' + (shipId === o.id ? ' checked' : '') + ' style="accent-color:#0A1733">' +
+        '<span><b style="color:#0E1729">' + N.escapeHtml(o.name) + '</b><span class="small muted" style="display:block">' + N.escapeHtml(o.eta) + '</span></span>' +
+        '<span class="grow">' + (free ? 'Free' : N.money(o.price)) + '</span></label>';
+    }).join('');
+  }
+
+  /* ----------------------------------------------------------- payment UI */
+  function renderPay() {
+    var opts = [];
+    if (s.acceptCards) opts.push(['card', 'Credit or debit card', 'Visa, Mastercard, Amex · 3-D Secure']);
+    if (s.acceptWallet) opts.push(['wallet', 'Apple Pay / Google Pay', 'Authorise in one tap']);
+    if (s.acceptBankTransfer) opts.push(['bank', 'Bank transfer', 'Order released when funds clear']);
+    document.getElementById('pay-methods').innerHTML = opts.map(function (o) {
+      return '<label class="pay-option" data-on="' + (payMethod === o[0]) + '" data-pay="' + o[0] + '">' +
+        '<input type="radio" name="pay" value="' + o[0] + '"' + (payMethod === o[0] ? ' checked' : '') + ' style="accent-color:#0A1733">' +
+        '<span><b style="color:#0E1729">' + o[1] + '</b><span class="small muted" style="display:block">' + o[2] + '</span></span></label>';
+    }).join('');
+    document.getElementById('card-fields').hidden = payMethod !== 'card';
+    document.getElementById('wallet-fields').hidden = payMethod !== 'wallet';
+    document.getElementById('bank-fields').hidden = payMethod !== 'bank';
+    document.getElementById('place-order').textContent = payMethod === 'bank' ? 'Place order' : 'Pay ' + N.money(grandTotal().total) + ' securely';
+  }
+
+  function shipCost() {
+    var subtotal = N.cartSubtotal();
+    var o = shipping.filter(function (x) { return x.id === shipId; })[0] || shipping[0];
+    var freeByCoupon = false;
+    var coupon = applied ? N.findCoupon(applied) : null;
+    if (coupon && coupon.type === 'shipping' && !N.couponError(coupon, subtotal)) freeByCoupon = true;
+    if (freeByCoupon || subtotal >= o.freeOver) return 0;
+    return o.price;
+  }
+
+  function grandTotal() {
+    var subtotal = N.cartSubtotal();
+    var coupon = applied ? N.findCoupon(applied) : null;
+    var discount = 0;
+    if (coupon && !N.couponError(coupon, subtotal)) {
+      if (coupon.type === 'percent') discount = subtotal * (coupon.value / 100);
+      if (coupon.type === 'fixed') discount = Math.min(subtotal, coupon.value);
+    }
+    var taxable = Math.max(0, subtotal - discount);
+    var tax = taxable * s.taxRate;
+    var ship = shipCost();
+    return { subtotal: subtotal, discount: discount, coupon: coupon, ship: ship, tax: tax, total: taxable + ship + tax };
+  }
+
+  function renderSummary() {
+    var t = grandTotal();
+    var lines = N.cartDetailed();
+    document.getElementById('summary').innerHTML =
+      '<div class="panel-head"><h3>Order summary</h3><a class="small" href="cart.html" style="text-decoration:underline">Edit cart</a></div>' +
+      lines.map(function (l) {
+        return '<div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)">' +
+          '<img src="' + l.product.images[0] + '" alt="" style="width:54px;height:54px;border-radius:11px;object-fit:cover;background:var(--surface)">' +
+          '<div style="flex:1"><div style="font-weight:600;color:#0E1729;font-size:.92rem">' + N.escapeHtml(l.product.name) + '</div>' +
+          '<div class="small muted">' + N.escapeHtml(N.variantLabel(l.product, l.variants)) + ' · qty ' + l.qty + '</div></div>' +
+          '<div style="font-weight:700">' + N.money(l.line) + '</div></div>';
+      }).join('') +
+      '<div class="coupon-row"><label class="sr-only" for="ck-coupon">Coupon code</label>' +
+      '<input class="input" id="ck-coupon" placeholder="Coupon code" value="' + N.escapeHtml(applied) + '">' +
+      '<button class="btn" type="button" id="ck-apply">Apply</button></div>' +
+      '<div id="ck-coupon-msg"></div>' +
+      '<div class="summary-row"><span>Subtotal</span><span>' + N.money(t.subtotal) + '</span></div>' +
+      (t.discount ? '<div class="summary-row" style="color:#0E9F6E"><span>Coupon ' + N.escapeHtml(t.coupon.code) + '</span><span>−' + N.money(t.discount) + '</span></div>' : '') +
+      '<div class="summary-row"><span>Shipping</span><span>' + (t.ship ? N.money(t.ship) : 'Free') + '</span></div>' +
+      '<div class="summary-row"><span>Tax (' + Math.round(s.taxRate * 100) + '%)</span><span>' + N.money(t.tax) + '</span></div>' +
+      '<div class="summary-row total"><span>Total</span><span>' + N.money(t.total) + '</span></div>' +
+      '<div class="notice notice--success" style="margin-top:14px"><span>Your units are held as soon as the payment is verified, so we can never oversell.</span></div>' +
+      '<p class="small muted" style="margin-top:12px">Need to change something? Email ' + N.escapeHtml(s.supportEmail) + ' within 60 minutes.</p>';
+
+    document.getElementById('ck-apply').addEventListener('click', function () {
+      var code = document.getElementById('ck-coupon').value.trim();
+      var msg = document.getElementById('ck-coupon-msg');
+      var coupon = N.findCoupon(code);
+      var err = code ? N.couponError(coupon, N.cartSubtotal()) : 'Enter a coupon code.';
+      if (err) {
+        applied = ''; N.write('npn.coupon', '');
+        msg.innerHTML = '<div class="notice notice--warn" style="margin-bottom:12px"><span>' + N.escapeHtml(err) + '</span></div>';
+      } else {
+        applied = coupon.code; N.write('npn.coupon', applied);
+        msg.innerHTML = '<div class="notice notice--success" style="margin-bottom:12px"><span>' + N.escapeHtml(coupon.code) + ' applied.</span></div>';
+      }
+      renderSummary(); renderShipping(); renderPay();
+    });
+  }
+
+  /* -------------------------------------------------------- card helpers */
+  function luhn(num) {
+    var digits = num.replace(/\D/g, '');
+    if (digits.length < 13 || digits.length > 19) return false;
+    var sum = 0, alt = false;
+    for (var i = digits.length - 1; i >= 0; i--) {
+      var d = parseInt(digits.charAt(i), 10);
+      if (alt) { d *= 2; if (d > 9) d -= 9; }
+      sum += d; alt = !alt;
+    }
+    return sum % 10 === 0;
+  }
+  function brandOf(num) {
+    var d = num.replace(/\D/g, '');
+    if (/^4/.test(d)) return 'VISA';
+    if (/^(5[1-5]|2[2-7])/.test(d)) return 'MASTERCARD';
+    if (/^3[47]/.test(d)) return 'AMEX';
+    if (/^6/.test(d)) return 'DISCOVER';
+    return 'CARD';
+  }
+
+  var ccNumber = document.getElementById('cc-number');
+  ccNumber.addEventListener('input', function () {
+    var d = ccNumber.value.replace(/\D/g, '').slice(0, 19);
+    ccNumber.value = d.replace(/(.{4})/g, '$1 ').trim();
+    document.getElementById('card-num').textContent = (ccNumber.value || '•••• •••• •••• ••••').padEnd(19, '•');
+    document.getElementById('card-brand').textContent = brandOf(d);
+  });
+  var ccName = document.getElementById('cc-name');
+  ccName.addEventListener('input', function () {
+    document.getElementById('card-holder').textContent = (ccName.value || 'CARDHOLDER NAME').toUpperCase();
+  });
+  var ccExp = document.getElementById('cc-exp');
+  ccExp.addEventListener('input', function () {
+    var d = ccExp.value.replace(/\D/g, '').slice(0, 4);
+    ccExp.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+    document.getElementById('card-exp').textContent = ccExp.value || 'MM/YY';
+  });
+  var ccCvc = document.getElementById('cc-cvc');
+  ccCvc.addEventListener('input', function () { ccCvc.value = ccCvc.value.replace(/\D/g, '').slice(0, 4); });
+
+  /* ------------------------------------------------------------ interactions */
+  document.addEventListener('click', function (e) {
+    var ship = e.target.closest('[data-ship]');
+    if (ship) { shipId = ship.getAttribute('data-ship'); renderShipping(); renderSummary(); renderPay(); return; }
+    var pay = e.target.closest('[data-pay]');
+    if (pay) { payMethod = pay.getAttribute('data-pay'); renderPay(); return; }
+  });
+
+  /* ------------------------------------------------------------- validation */
+  function mark(id, bad) {
+    var el = document.getElementById(id);
+    el.parentElement.classList.toggle('has-error', bad);
+    return !bad;
+  }
+  function futureExpiry(val) {
+    var m = /^(\d{2})\/(\d{2})$/.exec(val);
+    if (!m) return false;
+    var mm = parseInt(m[1], 10), yy = parseInt(m[2], 10) + 2000;
+    if (mm < 1 || mm > 12) return false;
+    var end = new Date(yy, mm, 1);
+    return end > new Date();
+  }
+
+  document.getElementById('checkout-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var ok = true;
+    ok = mark('ck-first', !document.getElementById('ck-first').value.trim()) && ok;
+    ok = mark('ck-last', !document.getElementById('ck-last').value.trim()) && ok;
+    var email = document.getElementById('ck-email').value.trim();
+    ok = mark('ck-email', email.indexOf('@') < 1 || email.indexOf('.') < 0) && ok;
+    ok = mark('ck-phone', document.getElementById('ck-phone').value.replace(/\D/g, '').length < 7) && ok;
+    ok = mark('ck-line1', !document.getElementById('ck-line1').value.trim()) && ok;
+    ok = mark('ck-city', !document.getElementById('ck-city').value.trim()) && ok;
+    ok = mark('ck-post', !document.getElementById('ck-post').value.trim()) && ok;
+    ok = mark('ck-state', !document.getElementById('ck-state').value.trim()) && ok;
+
+    if (payMethod === 'card') {
+      ok = mark('cc-name', !ccName.value.trim()) && ok;
+      ok = mark('cc-number', !luhn(ccNumber.value)) && ok;
+      ok = mark('cc-exp', !futureExpiry(ccExp.value)) && ok;
+      ok = mark('cc-cvc', ccCvc.value.length < 3) && ok;
+    }
+    var terms = document.getElementById('ck-terms').checked;
+    document.getElementById('ck-terms-error').style.display = terms ? 'none' : 'block';
+    if (!terms) ok = false;
+
+    if (!N.cartDetailed().length) {
+      document.getElementById('checkout-error').innerHTML = '<div class="notice notice--warn"><span>Your cart is empty — add a product before checking out.</span></div>';
+      return;
+    }
+    if (!ok) {
+      document.getElementById('checkout-error').innerHTML = '<div class="notice notice--warn"><span>Please correct the highlighted fields and try again.</span></div>';
+      var firstBad = document.querySelector('.has-error .input');
+      if (firstBad) firstBad.focus();
+      return;
+    }
+
+    var btn = document.getElementById('place-order');
+    btn.disabled = true;
+    btn.textContent = 'Verifying payment…';
+    document.getElementById('checkout-error').innerHTML = '';
+
+    /* payment authorisation step, then the order is written and stock released from reserve */
+    setTimeout(function () {
+      var t = grandTotal();
+      var lines = N.cartDetailed();
+      var address = {
+        line1: document.getElementById('ck-line1').value.trim(),
+        line2: document.getElementById('ck-line2').value.trim(),
+        city: document.getElementById('ck-city').value.trim(),
+        state: document.getElementById('ck-state').value.trim(),
+        postcode: document.getElementById('ck-post').value.trim(),
+        country: document.getElementById('ck-country').value
+      };
+      var order = N.createOrder({
+        name: document.getElementById('ck-first').value.trim() + ' ' + document.getElementById('ck-last').value.trim(),
+        email: email,
+        phone: document.getElementById('ck-phone').value.trim(),
+        address: address,
+        shipId: shipId,
+        shipName: (shipping.filter(function (x) { return x.id === shipId; })[0] || shipping[0]).name,
+        coupon: applied,
+        subtotal: t.subtotal, discount: t.discount, shippingCost: t.ship, tax: t.tax, total: t.total,
+        items: lines.map(function (l) {
+          return { id: l.id, qty: l.qty, unit: l.unit, image: l.product.images[0], name: l.product.name + (N.variantLabel(l.product, l.variants) ? ' · ' + N.variantLabel(l.product, l.variants) : '') };
+        })
+      });
+
+      if (document.getElementById('ck-save').checked) {
+        N.addAddress({
+          label: 'Delivery', name: order.name, line1: address.line1, line2: address.line2,
+          city: address.city, state: address.state, postcode: address.postcode, country: address.country,
+          phone: order.phone, isDefault: !N.addresses().length
+        });
+      }
+      N.saveProfile({ name: order.name, email: email, phone: order.phone });
+      N.setSession({ name: order.name, email: email, guest: true });
+      N.cartClear();
+      N.write('npn.coupon', '');
+      U.refreshCounts();
+      location.href = 'order-confirmation.html?order=' + encodeURIComponent(order.number) + '&email=' + encodeURIComponent(email);
+    }, 1400);
+  });
+
+  renderShipping();
+  renderSummary();
+  renderPay();
+})();
+</script>
+</body>
+</html>

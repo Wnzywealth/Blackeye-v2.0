@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Track Your Order | NPN Dev</title>
+<meta name="description" content="Track your NPN Dev order with your order number and email. See dispatch, transit and delivery progress in real time.">
+<link rel="canonical" href="tracking.html">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="tracking">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="container">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span>Order tracking</span></nav>
+    <div class="section-head" style="margin-top:22px">
+      <div><span class="eyebrow">Delivery status</span><h1 style="font-size:clamp(1.8rem,3vw,2.5rem)">Track your order</h1>
+      <p class="lead">Enter your order number and the email you used at checkout. You will also find the tracking number in your confirmation email.</p></div>
+    </div>
+
+    <div class="grid grid--2" style="align-items:start;gap:32px">
+      <div class="panel">
+        <h3>Look up an order</h3>
+        <form id="track-form" novalidate>
+          <div class="field"><label for="t-number">Order number</label>
+            <input class="input" id="t-number" placeholder="NPN-100482" required>
+            <span class="error-text">Enter your order number (it looks like NPN-100482).</span></div>
+          <div class="field"><label for="t-email">Email used on the order</label>
+            <input class="input" id="t-email" type="email" placeholder="you@example.com" required>
+            <span class="error-text">Enter the email you ordered with.</span></div>
+          <div id="track-msg"></div>
+          <button class="btn btn--accent btn--block" type="submit">Show my order</button>
+        </form>
+        <p class="small muted" style="margin-top:12px">Sample orders you can try: <b>NPN-100482</b> with <b>marta.r@example.com</b>, or <b>NPN-100481</b> with <b>daniel.o@example.com</b>.</p>
+      </div>
+
+      <div class="panel">
+        <h3>Recent orders on this device</h3>
+        <div id="recent"></div>
+        <div class="notice notice--info" style="margin-top:16px"><span>Signed-in customers see every order automatically. This list shows orders placed from this browser.</span></div>
+      </div>
+    </div>
+
+    <div id="track-result" style="margin-top:34px"></div>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI;
+  var STATUS_STEPS = ['Order placed', 'Picked, packed & dispatched', 'In transit', 'Out for delivery', 'Delivered'];
+
+  function statusClass(s) {
+    return s === 'Delivered' ? 'badge--success' : s === 'Shipped' ? 'badge--info' :
+      s === 'Processing' ? 'badge--warn' : s === 'Cancelled' ? 'badge--outline' : 'badge--danger';
+  }
+
+  function progressIndex(status) {
+    if (status === 'Delivered') return 4;
+    if (status === 'Shipped') return 2;
+    if (status === 'Processing') return 1;
+    return 0;
+  }
+
+  function renderResult(order) {
+    var idx = progressIndex(order.status);
+    var cancelled = order.status === 'Cancelled' || order.status === 'Refunded';
+    document.getElementById('track-result').innerHTML =
+      '<div class="panel"><div class="panel-head">' +
+      '<div><span class="eyebrow">Order ' + N.escapeHtml(order.number) + '</span>' +
+      '<h2 style="margin:0;font-size:1.5rem">' + (cancelled ? 'This order was ' + order.status.toLowerCase() : 'Arriving ' + (order.status === 'Delivered' ? '— delivered' : 'soon')) + '</h2></div>' +
+      '<span class="badge ' + statusClass(order.status) + '">' + N.escapeHtml(order.status) + '</span></div>' +
+
+      '<div class="grid grid--3" style="gap:18px;margin-bottom:26px">' +
+      '<div class="kpi"><span>Ordered</span><b style="font-size:1.1rem">' + new Date(order.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '</b></div>' +
+      '<div class="kpi"><span>Tracking number</span><b style="font-size:1.1rem">' + (order.tracking ? N.escapeHtml(order.tracking) : 'Pending dispatch') + '</b></div>' +
+      '<div class="kpi"><span>Delivery method</span><b style="font-size:1.1rem">' + N.escapeHtml(order.ship) + '</b></div>' +
+      '</div>' +
+
+      '<div class="grid grid--2" style="gap:34px;align-items:start">' +
+      '<div><h3>Progress</h3><div class="timeline">' +
+      STATUS_STEPS.map(function (label, i) {
+        var done = !cancelled && i <= idx;
+        var cur = !cancelled && i === idx;
+        return '<div class="tl-item" data-done="' + done + '" data-current="' + cur + '">' +
+          '<span class="tl-dot">' + (done ? '<svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.4"><path d="M5 12.5l4.5 4.5L19 7"/></svg>' : i + 1) + '</span>' +
+          '<div><h4>' + label + '</h4><p class="muted">' + (done ? 'Completed' : cur ? 'In progress' : 'Pending') + '</p></div></div>';
+      }).join('') + '</div></div>' +
+
+      '<div><h3>Items in this order</h3>' +
+      (order.items || []).map(function (it) {
+        return '<div style="display:flex;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)">' +
+          (it.image ? '<img src="' + it.image + '" alt="" style="width:56px;height:56px;border-radius:12px;object-fit:cover;background:var(--surface)">' : '') +
+          '<div style="flex:1"><div style="font-weight:600;color:#0E1729">' + N.escapeHtml(it.name) + '</div>' +
+          '<div class="small muted">Qty ' + it.qty + '</div></div>' +
+          '<a class="btn btn--ghost btn--sm" href="product.html?id=' + it.id + '">View</a></div>';
+      }).join('') +
+      '<h3 style="margin-top:22px">Delivery address</h3>' +
+      '<p style="margin:0">' + N.escapeHtml(order.name) + '<br>' +
+      (order.address ? N.escapeHtml([order.address.line1, order.address.line2, order.address.city, order.address.state, order.address.postcode, order.address.country].filter(Boolean).join(', ')) : '') + '</p>' +
+      '<div class="btn-row" style="margin-top:16px"><a class="btn btn--sm" href="order-confirmation.html?order=' + encodeURIComponent(order.number) + '&email=' + encodeURIComponent(order.email) + '">Full order details</a>' +
+      '<a class="btn btn--ghost btn--sm" href="contact.html">Report a problem</a></div>' +
+      '</div></div></div>';
+    document.getElementById('track-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  document.getElementById('track-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var num = document.getElementById('t-number').value.trim();
+    var mail = document.getElementById('t-email').value.trim().toLowerCase();
+    var okNum = /^npn-\d{4,}$/i.test(num);
+    var okMail = mail.indexOf('@') > 0;
+    document.getElementById('t-number').parentElement.classList.toggle('has-error', !okNum);
+    document.getElementById('t-email').parentElement.classList.toggle('has-error', !okMail);
+    var msg = document.getElementById('track-msg');
+    if (!okNum || !okMail) {
+      msg.innerHTML = '<div class="notice notice--warn" style="margin-bottom:14px"><span>Please enter a valid order number and email.</span></div>';
+      return;
+    }
+    var order = N.orderByNumber(num);
+    if (!order || order.email.toLowerCase() !== mail) {
+      msg.innerHTML = '<div class="notice notice--warn" style="margin-bottom:14px"><span>We could not match that order number and email. Check your confirmation email, or contact support and we will find it for you.</span></div>';
+      document.getElementById('track-result').innerHTML = '';
+      return;
+    }
+    msg.innerHTML = '';
+    renderResult(order);
+  });
+
+  /* recent orders placed on this device */
+  var local = N.userOrders();
+  var recentRoot = document.getElementById('recent');
+  if (local.length) {
+    recentRoot.innerHTML = local.slice(-4).reverse().map(function (o) {
+      return '<div class="list-row"><span class="rank">' + o.items.length + '</span>' +
+        '<div style="flex:1"><div style="font-weight:600;color:#0E1729">' + N.escapeHtml(o.number) + '</div>' +
+        '<div class="small muted">' + N.escapeHtml(o.items[0].name.split(' · ')[0]) + ' · ' + N.money(o.total) + '</div></div>' +
+        '<button class="btn btn--ghost btn--sm" data-pick="' + o.number + '" data-email="' + N.escapeHtml(o.email) + '">Track</button></div>';
+    }).join('');
+    recentRoot.querySelectorAll('[data-pick]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.getElementById('t-number').value = b.getAttribute('data-pick');
+        document.getElementById('t-email').value = b.getAttribute('data-email');
+        document.getElementById('track-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      });
+    });
+  } else {
+    recentRoot.innerHTML = '<p class="muted">No orders placed from this browser yet.</p>';
+  }
+
+  var pre = N.param('order');
+  if (pre) {
+    document.getElementById('t-number').value = pre;
+    var sess = N.session();
+    if (sess && sess.email) document.getElementById('t-email').value = sess.email;
+  }
+})();
+</script>
+</body>
+</html>

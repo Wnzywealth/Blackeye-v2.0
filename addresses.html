@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saved Addresses | NPN Dev</title>
+<meta name="description" content="Add, edit and remove the delivery addresses saved to your NPN Dev account for faster checkout.">
+<link rel="canonical" href="addresses.html">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1733">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="addresses">
+<header id="site-header"></header>
+
+<main id="main">
+  <div class="container">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><a href="profile.html">Profile</a><span>Addresses</span></nav>
+    <div class="section-head" style="margin-top:22px">
+      <div><span class="eyebrow">Delivery</span><h1 style="font-size:clamp(1.8rem,3vw,2.5rem)">Saved addresses</h1>
+      <p class="lead">Save an address once and checkout takes seconds. The default address is filled in automatically.</p></div>
+      <button class="btn btn--accent" id="new-addr">Add new address</button>
+    </div>
+    <div class="account-layout">
+      <aside class="side-nav" id="side-nav"></aside>
+      <div id="addr-root"></div>
+    </div>
+  </div>
+</main>
+
+<div class="modal" id="addr-modal" role="dialog" aria-modal="true" aria-labelledby="addr-modal-title">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="addr-modal-title">Add address</h3><button class="x-btn" data-close-modal aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <form id="addr-form" novalidate>
+        <input type="hidden" id="a-id">
+        <div class="field"><label for="a-label">Label</label>
+          <select class="input" id="a-label"><option>Home</option><option>Work</option><option>Delivery</option><option>Billing</option></select></div>
+        <div class="field"><label for="a-name">Recipient name</label><input class="input" id="a-name" required><span class="error-text">Enter the recipient name.</span></div>
+        <div class="field"><label for="a-line1">Address line 1</label><input class="input" id="a-line1" required><span class="error-text">Enter the street address.</span></div>
+        <div class="field"><label for="a-line2">Address line 2 <span class="muted">(optional)</span></label><input class="input" id="a-line2"></div>
+        <div class="field-row">
+          <div class="field"><label for="a-city">City</label><input class="input" id="a-city" required><span class="error-text">Enter the city.</span></div>
+          <div class="field"><label for="a-post">Postal code</label><input class="input" id="a-post" required><span class="error-text">Enter the postal code.</span></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="a-state">State / region</label><input class="input" id="a-state" required><span class="error-text">Enter the state or region.</span></div>
+          <div class="field"><label for="a-country">Country</label>
+            <select class="input" id="a-country"><option>United States</option><option>Canada</option><option>United Kingdom</option><option>Ireland</option><option>Germany</option><option>France</option><option>Netherlands</option><option>Australia</option><option>New Zealand</option><option>United Arab Emirates</option><option>Nigeria</option><option>South Africa</option><option>India</option><option>Singapore</option><option>Japan</option></select></div>
+        </div>
+        <div class="field"><label for="a-phone">Contact number</label><input class="input" id="a-phone"></div>
+        <label class="check"><input type="checkbox" id="a-default"> Use as my default delivery address</label>
+      </form>
+    </div>
+    <div class="modal-foot"><button class="btn btn--ghost" data-close-modal type="button">Cancel</button><button class="btn btn--accent" id="a-save" type="button">Save address</button></div>
+  </div>
+</div>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  var N = NPN, U = NPNUI, I = NPNUI.ICON;
+
+  document.getElementById('side-nav').innerHTML =
+    '<a href="profile.html">' + I.user2 + 'Profile</a>' +
+    '<a href="orders.html">' + I.box + 'Orders</a>' +
+    '<a href="tracking.html">' + I.truck + 'Order tracking</a>' +
+    '<a href="addresses.html" aria-current="page">' + I.pin + 'Addresses</a>' +
+    '<a href="wishlist.html">' + I.heart + 'Wishlist</a>';
+
+  var modal = document.getElementById('addr-modal');
+
+  function openModal(addr) {
+    document.getElementById('addr-modal-title').textContent = addr ? 'Edit address' : 'Add address';
+    document.getElementById('a-id').value = addr ? addr.id : '';
+    document.getElementById('a-label').value = addr ? (addr.label || 'Home') : 'Home';
+    document.getElementById('a-name').value = addr ? (addr.name || '') : (N.profile().name || '');
+    document.getElementById('a-line1').value = addr ? (addr.line1 || '') : '';
+    document.getElementById('a-line2').value = addr ? (addr.line2 || '') : '';
+    document.getElementById('a-city').value = addr ? (addr.city || '') : '';
+    document.getElementById('a-post').value = addr ? (addr.postcode || '') : '';
+    document.getElementById('a-state').value = addr ? (addr.state || '') : '';
+    document.getElementById('a-country').value = addr ? (addr.country || 'United States') : 'United States';
+    document.getElementById('a-phone').value = addr ? (addr.phone || '') : (N.profile().phone || '');
+    document.getElementById('a-default').checked = addr ? !!addr.isDefault : N.addresses().length === 0;
+    modal.classList.add('open');
+  }
+  function closeModal() { modal.classList.remove('open'); }
+
+  document.getElementById('new-addr').addEventListener('click', function () { openModal(null); });
+  document.querySelectorAll('[data-close-modal]').forEach(function (b) { b.addEventListener('click', closeModal); });
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+
+  document.getElementById('a-save').addEventListener('click', function () {
+    var ids = ['a-name', 'a-line1', 'a-city', 'a-post', 'a-state'];
+    var ok = true;
+    ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      var bad = !el.value.trim();
+      el.parentElement.classList.toggle('has-error', bad);
+      if (bad) ok = false;
+    });
+    if (!ok) return;
+    var list = N.addresses();
+    var id = document.getElementById('a-id').value;
+    var data = {
+      id: id || undefined,
+      label: document.getElementById('a-label').value,
+      name: document.getElementById('a-name').value.trim(),
+      line1: document.getElementById('a-line1').value.trim(),
+      line2: document.getElementById('a-line2').value.trim(),
+      city: document.getElementById('a-city').value.trim(),
+      postcode: document.getElementById('a-post').value.trim(),
+      state: document.getElementById('a-state').value.trim(),
+      country: document.getElementById('a-country').value,
+      phone: document.getElementById('a-phone').value.trim(),
+      isDefault: document.getElementById('a-default').checked
+    };
+    if (data.isDefault) list.forEach(function (a) { a.isDefault = false; });
+    if (id) {
+      list = list.map(function (a) { return a.id === id ? Object.assign(a, data) : a; });
+      N.saveAddresses(list);
+    } else {
+      N.addAddress(data);
+    }
+    if (!N.addresses().some(function (a) { return a.isDefault; }) && N.addresses().length) {
+      var l2 = N.addresses(); l2[0].isDefault = true; N.saveAddresses(l2);
+    }
+    closeModal();
+    U.toast('Address saved.', 'ok');
+    render();
+  });
+
+  function render() {
+    var list = N.addresses();
+    var root = document.getElementById('addr-root');
+    if (!list.length) {
+      root.innerHTML = '<div class="empty"><h3>No saved addresses yet</h3>' +
+        '<p>Add a delivery address and it will be filled in automatically at checkout.</p>' +
+        '<button class="btn btn--accent" id="empty-add">Add your first address</button></div>';
+      document.getElementById('empty-add').addEventListener('click', function () { openModal(null); });
+      return;
+    }
+    root.innerHTML = '<div class="grid grid--2">' + list.map(function (a) {
+      return '<div class="panel"><div class="panel-head"><h3 style="margin:0">' + N.escapeHtml(a.label || 'Address') + '</h3>' +
+        (a.isDefault ? '<span class="badge badge--success">Default</span>' : '<button class="btn btn--ghost btn--sm" data-default="' + a.id + '">Make default</button>') + '</div>' +
+        '<p style="margin:0">' + N.escapeHtml(a.name || '') + '<br>' + N.escapeHtml(a.line1 || '') +
+        (a.line2 ? '<br>' + N.escapeHtml(a.line2) : '') + '<br>' +
+        N.escapeHtml([a.city, a.state, a.postcode].filter(Boolean).join(', ')) + '<br>' + N.escapeHtml(a.country || '') +
+        (a.phone ? '<br>' + N.escapeHtml(a.phone) : '') + '</p>' +
+        '<div class="btn-row" style="margin-top:14px"><button class="btn btn--ghost btn--sm" data-edit="' + a.id + '">Edit</button>' +
+        '<button class="btn btn--ghost btn--sm" data-del="' + a.id + '">Delete</button></div></div>';
+    }).join('') + '</div>';
+
+    root.querySelectorAll('[data-edit]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        openModal(N.addresses().filter(function (a) { return a.id === b.getAttribute('data-edit'); })[0]);
+      });
+    });
+    root.querySelectorAll('[data-del]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        N.removeAddress(b.getAttribute('data-del'));
+        var l = N.addresses();
+        if (l.length && !l.some(function (a) { return a.isDefault; })) { l[0].isDefault = true; N.saveAddresses(l); }
+        U.toast('Address removed.');
+        render();
+      });
+    });
+    root.querySelectorAll('[data-default]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var l = N.addresses().map(function (a) {
+          a.isDefault = a.id === b.getAttribute('data-default');
+          return a;
+        });
+        N.saveAddresses(l);
+        U.toast('Default address updated.', 'ok');
+        render();
+      });
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
