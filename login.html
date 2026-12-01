@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Log In to Your Account | NPN Dev</title>
-<meta name="description" content="Log in to NPN Dev to see your orders, saved addresses, wishlist and tracking details.">
+<title>Log In or Create Your Account | NPN Dev</title>
+<meta name="description" content="Log in to NPN Dev or create an account to finish checkout, follow your orders, save addresses and keep a wishlist of phones and laptops.">
 <link rel="canonical" href="login.html">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0A1733">
-<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1733'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000000'/%3E%3Ctext x='32' y='43' font-size='28' font-family='sans-serif' font-weight='bold' fill='%23FF5C39' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -22,41 +22,76 @@
     <div class="auth-side">
       <a class="logo" href="index.html" style="color:#fff;margin-bottom:26px"><span class="logo-mark" style="background:#FF5C39">NPN</span><span>NPN Dev<small style="color:#FFB4A2">Phones &amp; laptops</small></span></a>
       <span class="eyebrow eyebrow--light">Your account</span>
-      <h2>Everything about your orders, in one place</h2>
+      <h2 id="side-title">Sign in to finish your order</h2>
       <ul>
-        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Track every order with live status and tracking numbers.</span></li>
-        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Save addresses so checkout takes ten seconds.</span></li>
-        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Keep a wishlist that shows live stock and price changes.</span></li>
-        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Download invoices and warranty documents any time.</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Secure checkout with your details saved for next time.</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Every order, invoice and tracking number in one dashboard.</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Saved addresses and a wishlist that watches live stock.</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Verified-buyer reviews, so ratings stay honest.</span></li>
       </ul>
+      <div class="notice notice--info" style="margin-top:26px;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:#E4E4E4">
+        <span>Accounts, passwords and orders are handled by the store's database — passwords are never stored in your browser.</span>
+      </div>
     </div>
+
     <div class="auth-main">
       <div class="auth-card">
-        <h1 style="font-size:1.9rem">Log in</h1>
-        <p class="muted">Welcome back. Use the email you ordered with.</p>
+        <div id="who"></div>
 
-        <div class="notice notice--info" style="margin:18px 0">
-          <span><b>Accounts need the store database.</b> Passwords and sessions are stored and checked by the store’s backend, not in the browser. Connect the project and this form will sign you in for real — until then you can continue as a guest and still order, track and keep your addresses.</span>
+        <div class="app-tabs" style="margin-bottom:18px" role="tablist" aria-label="Log in or create an account">
+          <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="panel-login" data-tab="login">Log in</button>
+          <button type="button" role="tab" id="tab-signup" aria-selected="false" aria-controls="panel-signup" data-tab="signup">Create account</button>
         </div>
 
-        <form id="login-form" novalidate>
-          <div class="field"><label for="li-email">Email address</label>
-            <input class="input" id="li-email" type="email" autocomplete="email" required>
-            <span class="error-text">Enter a valid email address.</span></div>
-          <div class="field"><label for="li-pass">Password</label>
-            <input class="input" id="li-pass" type="password" autocomplete="current-password" required>
-            <span class="error-text">Enter your password (at least 8 characters).</span></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px">
-            <label class="check"><input type="checkbox" id="li-remember" checked> Keep me logged in</label>
-            <button class="link-arrow" type="button" id="forgot" style="background:none;border:0;cursor:pointer;padding:0">Forgot password?</button>
-          </div>
-          <div id="login-msg"></div>
-          <button class="btn btn--accent btn--block btn--lg" type="submit">Log in</button>
-        </form>
+        <!-- ------------------------------------------------------------ log in -->
+        <section id="panel-login" role="tabpanel" aria-labelledby="tab-login">
+          <h1 style="font-size:1.7rem;margin-bottom:6px">Welcome back</h1>
+          <p class="muted">Use the email address you ordered with.</p>
+          <div id="login-msg" aria-live="polite"></div>
+          <form id="form-login" novalidate>
+            <div class="field">
+              <label for="li-email">Email address</label>
+              <input class="input" id="li-email" type="email" autocomplete="email" required placeholder="you@example.com">
+              <span class="error-text">Enter a valid email address.</span>
+            </div>
+            <div class="field">
+              <label for="li-pass">Password</label>
+              <input class="input" id="li-pass" type="password" autocomplete="current-password" required placeholder="Your password">
+              <span class="error-text">Enter your password (at least 8 characters).</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px">
+              <label class="check"><input type="checkbox" id="li-remember" checked> Keep me signed in</label>
+              <button class="link-arrow" type="button" id="forgot" style="background:none;border:0;cursor:pointer;padding:0">Forgot password?</button>
+            </div>
+            <button class="btn btn--accent btn--block btn--lg" type="submit" id="login-btn">Log in</button>
+          </form>
+          <div class="divider">or</div>
+          <button class="btn btn--ghost btn--block" type="button" id="guest-login">Continue as guest</button>
+        </section>
 
-        <div class="divider">or</div>
-        <button class="btn btn--ghost btn--block" id="guest-btn" type="button">Continue as guest</button>
-        <p class="small muted center" style="margin-top:16px">New to NPN Dev? <a href="signup.html" style="text-decoration:underline;color:#0A1733;font-weight:600">Create an account</a></p>
+        <!-- ------------------------------------------------------ create account -->
+        <section id="panel-signup" role="tabpanel" aria-labelledby="tab-signup" hidden>
+          <h1 style="font-size:1.7rem;margin-bottom:6px">Create your account</h1>
+          <p class="muted">Takes a minute — then checkout is two taps.</p>
+          <div id="signup-msg" aria-live="polite"></div>
+          <form id="form-signup" novalidate>
+            <div class="field-row">
+              <div class="field"><label for="su-first">First name</label><input class="input" id="su-first" autocomplete="given-name" required><span class="error-text">Enter your first name.</span></div>
+              <div class="field"><label for="su-last">Last name</label><input class="input" id="su-last" autocomplete="family-name" required><span class="error-text">Enter your last name.</span></div>
+            </div>
+            <div class="field"><label for="su-email">Email address</label><input class="input" id="su-email" type="email" autocomplete="email" required placeholder="you@example.com"><span class="error-text">Enter a valid email address.</span></div>
+            <div class="field"><label for="su-phone">Mobile number <span class="muted">(optional)</span></label><input class="input" id="su-phone" autocomplete="tel" placeholder="For delivery updates"></div>
+            <div class="field"><label for="su-pass">Password</label><input class="input" id="su-pass" type="password" autocomplete="new-password" required><span class="error-text">Use at least 8 characters.</span>
+              <p class="hint">Mix letters, numbers and a symbol. Minimum 8 characters.</p></div>
+            <div class="field"><label for="su-pass2">Confirm password</label><input class="input" id="su-pass2" type="password" autocomplete="new-password" required><span class="error-text">The passwords do not match.</span></div>
+            <label class="check" style="margin-bottom:16px"><input type="checkbox" id="su-terms" required> I agree to the <a href="terms.html" style="text-decoration:underline">terms</a> and <a href="privacy.html" style="text-decoration:underline">privacy policy</a>.</label>
+            <button class="btn btn--accent btn--block btn--lg" type="submit" id="signup-btn">Create my account</button>
+          </form>
+          <div class="divider">or</div>
+          <button class="btn btn--ghost btn--block" type="button" id="guest-signup">Continue as guest</button>
+        </section>
+
+        <p class="small muted center" style="margin-top:18px" id="next-hint"></p>
       </div>
     </div>
   </div>
@@ -64,54 +99,169 @@
 
 <footer id="site-footer"></footer>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="assets/js/data.js"></script>
 <script src="assets/js/store.js"></script>
 <script src="assets/js/ui.js"></script>
 <script>
 (function () {
   var N = NPN, U = NPNUI;
+  var params = new URLSearchParams(location.search);
+  var next = params.get('next') || 'profile.html';
+  if (/^(?:[a-z]+:|\/\/)/i.test(next)) next = 'profile.html';
 
-  function guestContinue(email, name) {
-    N.setSession({ name: name || (email.split('@')[0]), email: email, guest: true });
-    N.saveProfile({ email: email, name: name || N.profile().name });
-    U.toast('Guest session started for ' + email, 'ok');
-    setTimeout(function () { location.href = 'profile.html'; }, 500);
+  var panels = { login: document.getElementById('panel-login'), signup: document.getElementById('panel-signup') };
+  var tabs = { login: document.getElementById('tab-login'), signup: document.getElementById('tab-signup') };
+
+  function show(tab) {
+    tab = tab === 'signup' ? 'signup' : 'login';
+    Object.keys(panels).forEach(function (k) {
+      panels[k].hidden = k !== tab;
+      tabs[k].setAttribute('aria-selected', k === tab ? 'true' : 'false');
+    });
+    document.getElementById('side-title').textContent =
+      tab === 'signup' ? 'Create your NPN Dev account' : 'Sign in to finish your order';
+    try { history.replaceState(null, '', 'login.html?tab=' + tab + (next !== 'profile.html' ? '&next=' + encodeURIComponent(next) : '')); } catch (e) {}
   }
 
-  document.getElementById('login-form').addEventListener('submit', function (e) {
+  function notice(el, kind, html) {
+    el.innerHTML = '<div class="notice notice--' + kind + '" style="margin:0 0 16px"><span>' + html + '</span></div>';
+  }
+  function clear(el) { el.innerHTML = ''; }
+
+  function afterSignIn() {
+    U.toast('Signed in — taking you through.', 'ok');
+    setTimeout(function () { location.href = next; }, 650);
+  }
+
+  /* --------------------------------------------------------------- log in */
+  document.getElementById('form-login').addEventListener('submit', function (e) {
     e.preventDefault();
     var email = document.getElementById('li-email').value.trim();
     var pass = document.getElementById('li-pass').value;
-    var okEmail = email.indexOf('@') > 0 && email.indexOf('.') > 0;
-    var okPass = pass.length >= 8;
-    document.getElementById('li-email').parentElement.classList.toggle('has-error', !okEmail);
-    document.getElementById('li-pass').parentElement.classList.toggle('has-error', !okPass);
     var msg = document.getElementById('login-msg');
-    if (!okEmail || !okPass) {
-      msg.innerHTML = '<div class="notice notice--warn" style="margin-bottom:14px"><span>Please check the highlighted fields.</span></div>';
+    var ok = true;
+    document.getElementById('li-email').parentElement.classList.toggle('has-error', !(email.indexOf('@') > 0 && email.indexOf('.') > 0));
+    document.getElementById('li-pass').parentElement.classList.toggle('has-error', pass.length < 8);
+    if (!(email.indexOf('@') > 0 && email.indexOf('.') > 0) || pass.length < 8) {
+      notice(msg, 'warn', 'Please check the highlighted fields.');
       return;
     }
-    msg.innerHTML = '<div class="notice notice--info" style="margin-bottom:14px"><span>Real password sign-in is handled by the store’s backend, which is not connected yet. Your email checks out, so you can continue as a guest now — connect the project and the same credentials will log you in properly.</span></div>' +
-      '<button class="btn btn--accent btn--block" id="guest-from-login" type="button" style="margin-bottom:14px">Continue as guest with ' + N.escapeHtml(email) + '</button>';
-    document.getElementById('guest-from-login').addEventListener('click', function () { guestContinue(email); });
+    var btn = document.getElementById('login-btn');
+    btn.disabled = true;
+    btn.textContent = 'Signing you in…';
+    notice(msg, 'info', 'Checking your details with the store server…');
+    N.auth.signIn(email, pass).then(function (res) {
+      btn.disabled = false;
+      btn.textContent = 'Log in';
+      if (!res.ok) {
+        notice(msg, 'warn', N.escapeHtml(res.error) + ' <a href="#" id="to-signup" style="text-decoration:underline">Create an account instead?</a>');
+        var link = document.getElementById('to-signup');
+        if (link) link.addEventListener('click', function (ev) { ev.preventDefault(); show('signup'); });
+        return;
+      }
+      notice(msg, 'success', 'Signed in as <b>' + N.escapeHtml(email) + '</b>.');
+      afterSignIn();
+    });
   });
 
-  document.getElementById('guest-btn').addEventListener('click', function () {
-    var email = document.getElementById('li-email').value.trim();
-    if (!email) {
-      var typed = prompt('Which email should we use for your guest session?', 'you@example.com');
-      if (!typed) return;
-      email = typed.trim();
+  /* --------------------------------------------------------- create account */
+  document.getElementById('form-signup').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var first = document.getElementById('su-first').value.trim();
+    var last = document.getElementById('su-last').value.trim();
+    var email = document.getElementById('su-email').value.trim();
+    var phone = document.getElementById('su-phone').value.trim();
+    var p1 = document.getElementById('su-pass').value;
+    var p2 = document.getElementById('su-pass2').value;
+    var msg = document.getElementById('signup-msg');
+    var ok = true;
+    function chk(id, bad) { document.getElementById(id).parentElement.classList.toggle('has-error', bad); return !bad; }
+    ok = chk('su-first', !first) && ok;
+    ok = chk('su-last', !last) && ok;
+    ok = chk('su-email', !(email.indexOf('@') > 0 && email.indexOf('.') > 0)) && ok;
+    ok = chk('su-pass', p1.length < 8) && ok;
+    ok = chk('su-pass2', !p2 || p1 !== p2) && ok;
+    if (!document.getElementById('su-terms').checked) {
+      notice(msg, 'warn', 'Please accept the terms to create an account.');
+      return;
     }
-    guestContinue(email);
+    if (!ok) { notice(msg, 'warn', 'Please correct the highlighted fields.'); return; }
+
+    var btn = document.getElementById('signup-btn');
+    btn.disabled = true;
+    btn.textContent = 'Creating your account…';
+    notice(msg, 'info', 'Setting up your account…');
+    N.auth.signUp(email, p1, first + ' ' + last, phone).then(function (res) {
+      btn.disabled = false;
+      btn.textContent = 'Create my account';
+      if (!res.ok) {
+        notice(msg, 'warn', N.escapeHtml(res.error));
+        return;
+      }
+      N.profile && N.saveProfile({ name: first + ' ' + last, email: email, phone: phone });
+      if (res.needsConfirm) {
+        notice(msg, 'success',
+          'Account created for <b>' + N.escapeHtml(email) + '</b>. The store emails a confirmation link — open it, then log in here. ' +
+          '<button class="link-arrow" type="button" id="to-login" style="background:none;border:0;cursor:pointer;padding:0;margin-top:8px">Go to log in</button>');
+        var l = document.getElementById('to-login');
+        if (l) l.addEventListener('click', function () { document.getElementById('li-email').value = email; show('login'); });
+        return;
+      }
+      notice(msg, 'success', 'Welcome to NPN Dev, ' + N.escapeHtml(first) + '! Taking you to your dashboard…');
+      afterSignIn();
+    });
   });
 
+  /* --------------------------------------------------------------- extras */
+  function guest() {
+    var typed = document.getElementById('li-email').value.trim() || document.getElementById('su-email').value.trim();
+    if (!typed) {
+      typed = prompt('Which email should we use for your guest session?', 'you@example.com');
+      if (!typed) return;
+      typed = typed.trim();
+    }
+    if (!(typed.indexOf('@') > 0)) { U.toast('That does not look like an email address.', 'warn'); return; }
+    N.auth.guest(typed, '');
+    U.toast('Guest session started — you can check out without an account.', 'ok');
+    setTimeout(function () { location.href = next; }, 650);
+  }
+  document.getElementById('guest-login').addEventListener('click', guest);
+  document.getElementById('guest-signup').addEventListener('click', guest);
+
+  screens = null;
+  function screens() {}
   document.getElementById('forgot').addEventListener('click', function () {
     var email = document.getElementById('li-email').value.trim();
-    U.toast(email ? 'Password reset links are sent by the store backend once connected.' : 'Enter your email first, then tap again.', email ? 'warn' : 'warn');
+    if (!email) { U.toast('Type your email address first, then tap again.', 'warn'); return; }
+    U.toast('Sending a reset link to ' + email + '…');
+    N.auth.resetPassword(email).then(function (res) {
+      notice(document.getElementById('login-msg'), res.ok ? 'success' : 'warn',
+        res.ok ? 'If that address has an account, a password reset link is on its way.' : N.escapeHtml(res.error));
+    });
   });
 
-  if (N.session()) U.toast('You are already signed in as ' + N.session().email + '.');
+  tabs.login.addEventListener('click', function () { show('login'); });
+  tabs.signup.addEventListener('click', function () { show('signup'); });
+
+  document.getElementById('next-hint').innerHTML = next === 'checkout.html'
+    ? 'Your cart is saved. Sign in or create an account and we will take you straight back to checkout.'
+    : 'Trouble signing in? Email <a href="contact.html" style="text-decoration:underline">support</a> and we will sort it.';
+
+  show(params.get('tab') === 'signup' ? 'signup' : 'login');
+
+  /* Already signed in? Offer the shortcut. */
+  N.auth.ready().then(function (u) {
+    if (!u) return;
+    document.getElementById('who').innerHTML =
+      '<div class="notice notice--success" style="margin:0 0 18px"><span>You are signed in as <b>' + N.escapeHtml(u.email) + '</b>.' +
+      ' <a href="' + (u.guest ? 'profile.html' : 'profile.html') + '" style="text-decoration:underline">Open your dashboard</a> or ' +
+      '<button type="button" id="signout-now" style="background:none;border:0;cursor:pointer;text-decoration:underline;color:inherit;padding:0;font:inherit">sign out</button>.</span></div>';
+    var b = document.getElementById('signout-now');
+    if (b) b.addEventListener('click', function () {
+      N.auth.signOut().then(function () { U.toast('Signed out.'); location.reload(); });
+    });
+  });
 })();
 </script>
 </body>

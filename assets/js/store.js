@@ -43,13 +43,44 @@
   /* ------------------------------------------------------------------ catalog */
   function products() {
     var override = read(K.products, null);
-    var list = override ? override : clone(BASE_PRODUCTS);
+    var list = applyPatches(override ? override : clone(BASE_PRODUCTS));
     var stock = read(K.stock, {});
     return list.map(function (p) {
       var copy = clone(p);
       if (typeof stock[p.id] === 'number') copy.stock = stock[p.id];
-      return copy;
+      return withDefaults(copy);
     });
+  }
+  /* Price, name, image and visibility edits saved in the admin area are shared
+     with every visitor through the database, so the shop always matches. */
+  function applyPatches(list) {
+    var rows = read('npn.catalog', []) || [];
+    var out = clone(list);
+    if (!rows.length) return out;
+    rows.forEach(function (r) {
+      if (!r || !r.slug) return;
+      var patch = r.patch || {};
+      var found = null;
+      out.forEach(function (p) { if (p.id === r.slug) found = p; });
+      if (found) {
+        Object.keys(patch).forEach(function (k) { found[k] = patch[k]; });
+      } else if (patch.name) {
+        out.push(Object.assign({ id: r.slug }, patch));
+      }
+    });
+    return out;
+  }
+  /* New products added in the admin area may only carry what was typed in, so
+     fill in safe defaults for everything a product page expects. */
+  function withDefaults(p) {
+    if (!p.images || !p.images.length) p.images = [p.image || 'assets/photo-2.jpg'];
+    if (typeof p.rating !== 'number') p.rating = 4.6;
+    if (typeof p.ratingCount !== 'number') p.ratingCount = 0;
+    if (!p.specs) p.specs = {};
+    if (!p.warranty) p.warranty = '2-year NPN Dev warranty';
+    if (typeof p.stock !== 'number') p.stock = 0;
+    if (typeof p.price !== 'number') p.price = Number(p.price) || 0;
+    return p;
   }
   function saveProducts(list) { write(K.products, clone(list)); }
   function resetProducts() { localStorage.removeItem(K.products); localStorage.removeItem(K.stock); }
@@ -142,7 +173,18 @@
   /* ------------------------------------------------------------------- coupons */
   function coupons() {
     var override = read(K.coupons, null);
-    return override ? clone(override) : clone(BASE_COUPONS);
+    var list = override ? clone(override) : clone(BASE_COUPONS);
+    var rows = read('npn.coupons', []) || [];
+    rows.forEach(function (r) {
+      var i = -1;
+      list.forEach(function (c, idx) { if (String(c.code).toUpperCase() === String(r.code).toUpperCase()) i = idx; });
+      var merged = Object.assign({}, i > -1 ? list[i] : {}, r.data || {}, {
+        code: String(r.code).toUpperCase(),
+        active: r.active !== false
+      });
+      if (i > -1) list[i] = merged; else list.push(merged);
+    });
+    return list;
   }
   function saveCoupons(list) { write(K.coupons, clone(list)); }
   function findCoupon(code) {
@@ -297,9 +339,12 @@
   /* Stock is reserved at checkout and confirmed when payment is approved. */
   function createOrder(payload) {
     var items = payload.items || [];
-    items.forEach(function (line) { adjustStock(line.id, -line.qty); });
+    /* When the database already reserved the stock (server checked), the local
+       cache is simply kept in step with it. */
+    if (!payload.stockHandled) items.forEach(function (line) { adjustStock(line.id, -line.qty); });
     var order = {
-      number: newOrderNumber(),
+      id: payload.id || '',
+      number: payload.number || newOrderNumber(),
       email: payload.email,
       name: payload.name,
       phone: payload.phone || '',
@@ -426,8 +471,191 @@
     return { label: 'In stock · ' + p.stock + ' available', cls: '', tone: 'success' };
   }
 
+  /* ==================================================== database & accounts ==
+     Supabase keeps customer accounts, stock, orders, coupons and store
+     settings. The publishable key is safe here: row-level security and the
+     access-code-checked functions decide what anyone may do.
+     ======================================================================== */
+  var SUPABASE_URL = 'https://iyscczmhhcmfwebfudin.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_y3Feihx9YnFP5u74Uen1IA_ZkX_hFIT';
+  var DB = global.NPN_DB || null;
+
+  function makeClient() {
+    if (DB) return DB;
+    try {
+      if (global.supabase) {
+        DB = global.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+        });
+        global.NPN_DB = DB;
+        global.db = DB;
+      }
+    } catch (e) { DB = null; }
+    return DB;
+  }
+  makeClient();
+
+  /* If a page did not load the library itself, fetch it so the shop still syncs. */
+  function loadClient() {
+    if (DB || !document || !document.head) return Promise.resolve(DB);
+    if (loadClient.pending) return loadClient.pending;
+    loadClient.pending = new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js';
+      s.onload = function () { resolve(makeClient()); };
+      s.onerror = function () { resolve(null); };
+      document.head.appendChild(s);
+    });
+    return loadClient.pending;
+  }
+
+  function dbError(err) {
+    if (!err) return 'Something went wrong. Please try again.';
+    var m = err.message || err.error_description || err.details || String(err);
+    if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) {
+      return 'We could not reach the store server. Check your connection and try again.';
+    }
+    return m;
+  }
+
+  var authListeners = [];
+  function emitAuth(u) {
+    authListeners.forEach(function (fn) { try { fn(u); } catch (e) {} });
+    if (typeof CustomEvent === 'function') {
+      document.dispatchEvent(new CustomEvent('npn:auth', { detail: u }));
+    }
+  }
+  /* Keep the browser copy of the session in step so every page agrees. */
+  function mirror(user) {
+    if (!user) { try { localStorage.removeItem(K.session); } catch (e) {} return null; }
+    var meta = user.user_metadata || {};
+    var u = {
+      id: user.id,
+      email: user.email,
+      name: meta.full_name || meta.name || String(user.email || '').split('@')[0],
+      phone: meta.phone || '',
+      guest: false,
+      since: user.created_at || ''
+    };
+    write(K.session, u);
+    return u;
+  }
+
+  var auth = {
+    ready: function () {
+      if (!DB) return Promise.resolve(session());
+      return DB.auth.getSession().then(function (res) {
+        var user = res && res.data && res.data.session ? res.data.session.user : null;
+        var u = user ? mirror(user) : session();
+        emitAuth(u);
+        return u;
+      }).catch(function () { return session(); });
+    },
+    /* The signed-in person, guest sessions included (used by the shop pages). */
+    user: function () { return session(); },
+    /* Only a real account, never a guest session. */
+    member: function () { var s = session(); return s && !s.guest ? s : null; },
+    onChange: function (fn) { authListeners.push(fn); },
+    signUp: function (email, password, fullName, phone) {
+      var c = makeClient();
+      if (!c) return Promise.resolve({ ok: false, error: 'The account service is unavailable right now.' });
+      return c.auth.signUp({
+        email: email, password: password,
+        options: { data: { full_name: fullName || '', phone: phone || '' } }
+      }).then(function (res) {
+        if (res.error) return { ok: false, error: dbError(res.error) };
+        var s = res.data && res.data.session;
+        if (s && s.user) { mirror(s.user); emitAuth(session()); return { ok: true, needsConfirm: false }; }
+        return { ok: true, needsConfirm: true };
+      }).catch(function (e) { return { ok: false, error: dbError(e) }; });
+    },
+    signIn: function (email, password) {
+      var c = makeClient();
+      if (!c) return Promise.resolve({ ok: false, error: 'The account service is unavailable right now.' });
+      return c.auth.signInWithPassword({ email: email, password: password }).then(function (res) {
+        if (res.error) return { ok: false, error: dbError(res.error) };
+        var u = mirror(res.data.user);
+        emitAuth(u);
+        return { ok: true, user: u };
+      }).catch(function (e) { return { ok: false, error: dbError(e) }; });
+    },
+    resetPassword: function (email) {
+      var c = makeClient();
+      if (!c) return Promise.resolve({ ok: false, error: 'The account service is unavailable right now.' });
+      return c.auth.resetPasswordForEmail(email).then(function (res) {
+        return res.error ? { ok: false, error: dbError(res.error) } : { ok: true };
+      }).catch(function (e) { return { ok: false, error: dbError(e) }; });
+    },
+    signOut: function () {
+      var c = makeClient();
+      var done = c ? c.auth.signOut().catch(function () {}) : Promise.resolve();
+      return done.then(function () {
+        try { localStorage.removeItem(K.session); } catch (e) {}
+        try { localStorage.removeItem('npn.adminCode'); } catch (e) {}
+        emitAuth(null);
+        return true;
+      });
+    },
+    /* Guests can still check out; their order just is not tied to an account. */
+    guest: function (email, name) {
+      var u = { id: '', email: email, name: name || String(email || '').split('@')[0], guest: true };
+      write(K.session, u);
+      emitAuth(u);
+      return u;
+    },
+    db: function () { return DB; }
+  };
+
+  /* ------------------------------------------------------- live shop data ---- */
+  var pulled = false;
+  function pullRemote(force) {
+    var c = makeClient();
+    if (!c) return loadClient().then(function (client) { return client ? pullRemote(force) : false; });
+    if (pulled && !force) return Promise.resolve(false);
+    pulled = true;
+    var jobs = [
+      c.from('npn_catalog').select('slug,patch').limit(600).then(function (r) {
+        if (r && r.data) write('npn.catalog', r.data);
+      }).catch(function () {}),
+      c.from('npn_stock').select('slug,stock').limit(1200).then(function (r) {
+        if (r && r.data) {
+          var map = read(K.stock, {}) || {};
+          r.data.forEach(function (x) { if (typeof x.stock === 'number') map[x.slug] = x.stock; });
+          write(K.stock, map);
+        }
+      }).catch(function () {}),
+      c.from('npn_coupons').select('code,data,active').limit(300).then(function (r) {
+        if (r && r.data) write('npn.coupons', r.data);
+      }).catch(function () {}),
+      c.from('npn_settings').select('data').eq('id', 1).maybeSingle().then(function (r) {
+        var d = r && r.data && r.data.data;
+        if (!d) return;
+        if (d.settings) write(K.settings, Object.assign(read(K.settings, {}) || {}, d.settings));
+        if (d.banner) write(K.banner, Object.assign(read(K.banner, {}) || {}, d.banner));
+        if (d.content) write(K.content, d.content);
+        if (d.shipping) write(K.shipping, d.shipping);
+      }).catch(function () {})
+    ];
+    return Promise.all(jobs).then(function () {
+      document.dispatchEvent(new CustomEvent('npn:data'));
+      return true;
+    });
+  }
+
+  /* Reserves stock and writes the order on the server — the browser can never
+     mark an order paid on its own. */
+  function placeOrder(payload) {
+    var c = makeClient();
+    if (!c) return Promise.resolve({ ok: false, error: 'We could not reach the store server. Please try again.' });
+    return c.rpc('npn_place_order', { p: payload }).then(function (res) {
+      if (res.error) return { ok: false, error: dbError(res.error) };
+      return { ok: true, order: res.data || {} };
+    }).catch(function (e) { return { ok: false, error: dbError(e) }; });
+  }
+
   global.NPN = {
     K: K, read: read, write: write, uid: uid,
+    DB: DB, auth: auth, dbError: dbError, pullRemote: pullRemote, placeOrder: placeOrder,
     products: products, saveProducts: saveProducts, resetProducts: resetProducts, product: product,
     setStock: setStock, adjustStock: adjustStock, brands: brands,
     categories: categories, saveCategories: saveCategories, categoryName: categoryName,
@@ -446,4 +674,13 @@
     money: money, param: param, params: params, discountPercent: discountPercent,
     variantLabel: variantLabel, escapeHtml: escapeHtml, stockState: stockState, stamp: stamp
   };
+
+  /* Read the account session and warm the live shop data in the background —
+     nothing here ever blocks the page from drawing. */
+  if (typeof document !== 'undefined') {
+    setTimeout(function () {
+      auth.ready();
+      pullRemote();
+    }, 0);
+  }
 })(window);
