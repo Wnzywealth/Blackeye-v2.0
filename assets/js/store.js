@@ -45,7 +45,10 @@
     var override = read(K.products, null);
     var list = applyPatches(override ? override : clone(BASE_PRODUCTS));
     var stock = read(K.stock, {});
-    return list.map(function (p) {
+    return list.filter(function (p) {
+      /* a product switched off in the admin area disappears from the shop */
+      return p && p.active !== false;
+    }).map(function (p) {
       var copy = clone(p);
       if (typeof stock[p.id] === 'number') copy.stock = stock[p.id];
       return withDefaults(copy);
@@ -563,10 +566,20 @@
         email: email, password: password,
         options: { data: { full_name: fullName || '', phone: phone || '' } }
       }).then(function (res) {
-        if (res.error) return { ok: false, error: dbError(res.error) };
+        if (res.error) {
+          if (/already registered|already been registered|user_already_exists/i.test(res.error.message || res.error.code || '')) {
+            return { ok: false, error: 'That email already has an NPN Dev account — log in instead.' };
+          }
+          return { ok: false, error: dbError(res.error) };
+        }
         var s = res.data && res.data.session;
-        if (s && s.user) { mirror(s.user); emitAuth(session()); return { ok: true, needsConfirm: false }; }
-        return { ok: true, needsConfirm: true };
+        if (s && s.user) { mirror(s.user); emitAuth(session()); return { ok: true, needsConfirm: false, user: session() }; }
+        /* The store confirms new emails in the database, so we sign the customer
+           in immediately and take them on to their dashboard. */
+        return auth.signIn(email, password).then(function (again) {
+          if (again.ok) return { ok: true, needsConfirm: false, user: again.user };
+          return { ok: true, needsConfirm: true };
+        });
       }).catch(function (e) { return { ok: false, error: dbError(e) }; });
     },
     signIn: function (email, password) {
@@ -634,6 +647,7 @@
         if (d.banner) write(K.banner, Object.assign(read(K.banner, {}) || {}, d.banner));
         if (d.content) write(K.content, d.content);
         if (d.shipping) write(K.shipping, d.shipping);
+        if (d.categories) write('npn.categories', d.categories);
       }).catch(function () {})
     ];
     return Promise.all(jobs).then(function () {
@@ -647,15 +661,91 @@
   function placeOrder(payload) {
     var c = makeClient();
     if (!c) return Promise.resolve({ ok: false, error: 'We could not reach the store server. Please try again.' });
-    return c.rpc('npn_place_order', { p: payload }).then(function (res) {
+    /* The server reserves every unit and writes the order — the browser is never
+       trusted to say an order is paid. */
+    var body = Object.assign({}, payload);
+    body.items = (payload.items || []).map(function (l) {
+      return {
+        slug: l.slug || l.id,
+        name: l.name,
+        qty: l.qty,
+        price: l.unit != null ? l.unit : l.price,
+        image: l.image || '',
+        variant: l.variant || ''
+      };
+    });
+    return c.rpc('npn_place_order', { p: body }).then(function (res) {
       if (res.error) return { ok: false, error: dbError(res.error) };
-      return { ok: true, order: res.data || {} };
+      var d = res.data || {};
+      return {
+        ok: true,
+        order: d,
+        number: d.number || d.order_number || (d.order && d.order.number) || '',
+        id: d.id || (d.order && d.order.id) || ''
+      };
     }).catch(function (e) { return { ok: false, error: dbError(e) }; });
   }
+
+  /* ============================================================ admin area ===
+     The access code is checked by the database on every call: the browser can
+     never grant itself admin rights, and no admin data is readable without it.
+     ======================================================================== */
+  var ADMIN_KEY = 'npn.adminCode';
+  function adminCode() { try { return sessionStorage.getItem(ADMIN_KEY) || ''; } catch (e) { return ''; } }
+  function setAdminCode(code) {
+    try { code ? sessionStorage.setItem(ADMIN_KEY, code) : sessionStorage.removeItem(ADMIN_KEY); } catch (e) {}
+    return code || '';
+  }
+  function adminCall(fn, args) {
+    var c = makeClient();
+    if (!c) return Promise.reject(new Error('We could not reach the store server. Please try again.'));
+    var body = Object.assign({ p_code: adminCode() }, args || {});
+    return c.rpc(fn, body).then(function (res) {
+      if (res.error) throw new Error(dbError(res.error));
+      return res.data;
+    });
+  }
+  var admin = {
+    code: adminCode,
+    setCode: setAdminCode,
+    lock: function () { setAdminCode(''); },
+    signedIn: function () { return !!adminCode(); },
+    /* Check a code on the lock screen without storing it. */
+    verify: function (code) {
+      var c = makeClient();
+      if (!c) return Promise.resolve(false);
+      return c.rpc('npn_admin_ok', { p_code: String(code || '') }).then(function (res) {
+        return !res.error && res.data === true;
+      }).catch(function () { return false; });
+    },
+    stats: function () { return adminCall('npn_admin_stats'); },
+    orders: function () { return adminCall('npn_admin_orders').then(function (d) { return d || []; }); },
+    customers: function () { return adminCall('npn_admin_customers').then(function (d) { return d || []; }); },
+    updateOrder: function (id, status, tracking) {
+      return adminCall('npn_admin_update_order', { p_id: id, p_status: status || null, p_tracking: tracking || null });
+    },
+    refund: function (id) { return adminCall('npn_admin_refund', { p_id: id }); },
+    saveCatalog: function (slug, patch) { return adminCall('npn_admin_save_catalog', { p_slug: slug, p_patch: patch || {} }); },
+    setStock: function (slug, stock) { return adminCall('npn_admin_set_stock', { p_slug: slug, p_stock: parseInt(stock, 10) || 0 }); },
+    saveSettings: function (data) { return adminCall('npn_admin_save_settings', { p_data: data || {} }); },
+    saveCoupon: function (key, data, active) {
+      return adminCall('npn_admin_save_coupon', { p_key: key, p_data: data || {}, p_active: active !== false });
+    },
+    removeCoupon: function (key) { return adminCall('npn_admin_delete_coupon', { p_key: key }); },
+    seed: function (rows) { return adminCall('npn_admin_seed', { p_rows: rows || [] }); },
+    coupons: function () {
+      var c = makeClient();
+      if (!c) return Promise.resolve([]);
+      return c.from('npn_coupons').select('code,data,active,updated_at').limit(200).then(function (r) {
+        return (r && r.data) || [];
+      }).catch(function () { return []; });
+    }
+  };
 
   global.NPN = {
     K: K, read: read, write: write, uid: uid,
     DB: DB, auth: auth, dbError: dbError, pullRemote: pullRemote, placeOrder: placeOrder,
+    admin: admin, adminCode: adminCode, setAdminCode: setAdminCode,
     products: products, saveProducts: saveProducts, resetProducts: resetProducts, product: product,
     setStock: setStock, adjustStock: adjustStock, brands: brands,
     categories: categories, saveCategories: saveCategories, categoryName: categoryName,
