@@ -196,7 +196,25 @@
       btn.disabled = false;
       btn.textContent = 'Create my account';
       if (!res.ok) {
-        notice(msg, 'warn', N.escapeHtml(res.error));
+        var err = String(res.error || '');
+        if (/already|registered|exists|duplicate/i.test(err)) {
+          notice(msg, 'info',
+            'You already have an NPN Dev account for <b>' + N.escapeHtml(email) + '</b>. ' +
+            '<button type="button" id="go-login" style="background:none;border:0;cursor:pointer;padding:0;margin-left:2px;text-decoration:underline;color:inherit;font:inherit">Log in</button>' +
+            ' or <button type="button" id="go-reset" style="background:none;border:0;cursor:pointer;padding:0;text-decoration:underline;color:inherit;font:inherit">reset your password</button>.');
+          var gl = document.getElementById('go-login');
+          if (gl) gl.addEventListener('click', function () { document.getElementById('li-email').value = email; show('login'); });
+          var gr = document.getElementById('go-reset');
+          if (gr) gr.addEventListener('click', function () {
+            N.auth.resetPassword(email).then(function (r) {
+              notice(msg, r.ok ? 'success' : 'warn', r.ok
+                ? 'Password reset link sent — check <b>' + N.escapeHtml(email) + '</b>.'
+                : N.escapeHtml(r.error));
+            });
+          });
+          return;
+        }
+        notice(msg, 'warn', N.escapeHtml(err));
         return;
       }
       N.profile && N.saveProfile({ name: first + ' ' + last, email: email, phone: phone });
